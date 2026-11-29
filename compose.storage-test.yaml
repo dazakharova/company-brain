@@ -1,0 +1,36 @@
+# Isolated integration environment: no host ports or persistent database volume.
+name: company-brain-storage-test
+
+services:
+  db:
+    image: mariadb:11.4
+    environment:
+      MARIADB_DATABASE: company_brain_storage_test
+      MARIADB_USER: storage_test
+      MARIADB_PASSWORD: storage-test-password
+      MARIADB_ROOT_PASSWORD: storage-test-root-password
+    tmpfs:
+      - /var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 2s
+      timeout: 5s
+      start_period: 30s
+      retries: 30
+
+  test:
+    build: ./server
+    environment:
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_NAME: company_brain_storage_test
+      DB_USER: storage_test
+      DB_PASSWORD: storage-test-password
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./server/tests/storage:/tests:ro
+    command: ["python", "-m", "unittest", "discover", "-s", "/tests", "-v"]
+    healthcheck:
+      disable: true
