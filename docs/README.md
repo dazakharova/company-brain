@@ -9,6 +9,8 @@
 
 ## Development guides
 
+- [Customer listing and search API](customer-api.md): HTTP contract, examples,
+  error responses, and automated API tests.
 - [Customer storage and development data](customer-storage.md): schema setup,
   repeatable seeding, storage usage, and isolated integration tests.
 - [MVP database schema](mvp-database-schema.md): proposed tables, relationship

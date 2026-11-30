@@ -2,8 +2,9 @@
 
 Customers are persisted in the existing MariaDB database using the application
 account from Compose. The backend's `app.customers` module provides storage;
-the Electron screen continues to use its existing mock adapter. Customer HTTP
-endpoints and CSV importing are separate work.
+the [customer API](customer-api.md) lists and searches these stored records.
+The Electron screen continues to use its existing mock adapter. CSV importing
+is separate work.
 
 ## Structure
 
@@ -82,13 +83,19 @@ create_customer(Customer(
 ))
 customer = get_customer("CUST-004")
 customers = list_customers()
+matches = list_customers(query="west quay")
 ```
 
 `create_customer` commits before returning and raises `CustomerAlreadyExists`
 for a duplicate ID without changing the stored record. `get_customer` returns
 `None` when absent; `list_customers` returns a list ordered by ID, or an empty
-list. Each call opens and closes its own connection. SQL values are bound as
-parameters. Other database failures propagate to the caller.
+list. Its optional `query` argument searches literal substrings of organisation
+names or IDs without case sensitivity, after trimming surrounding whitespace.
+Blank queries return all records. This search does not change the exact,
+case-sensitive ID behaviour of `get_customer`. Each call opens and closes its
+own connection. SQL values are bound as parameters, and search wildcards are
+escaped. Other database failures propagate to the caller; the HTTP API maps
+connection and query failures to HTTP 503.
 
 For a quick inspection after seeding:
 
@@ -107,10 +114,12 @@ docker compose -f compose.storage-test.yaml up --build --abort-on-container-exit
 docker compose -f compose.storage-test.yaml down
 ```
 
-The first command returns the test container's exit code. Tests cover persistent
+The first command returns the test container's exit code. Storage tests cover persistent
 round trips, Unicode and parameterised queries, duplicate IDs, repeatable schema
 and CLI commands, seed preservation, concurrent seeds, and transaction rollback.
-They recreate the test customer table between cases and refuse database names
+The same command runs [customer HTTP API tests](customer-api.md#automated-tests)
+for listing, search, empty results, failure handling, and the OpenAPI contract.
+Tests recreate the test customer table between cases and refuse database names
 that do not end in `_test`. Run them through this isolated configuration.
 
 The existing host smoke tests remain separate:
