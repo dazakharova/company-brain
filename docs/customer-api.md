@@ -52,7 +52,9 @@ credentials, and SQL error messages are excluded from the response.
 The endpoint only reads stored records. Initialise the schema before requesting
 customers; a missing table is a database query failure. Development seeding is
 optional and explicit. See [Customer storage](customer-storage.md) for setup.
-The desktop client currently uses its mock adapter; HTTP integration is separate.
+The Electron Customers view consumes this endpoint through its isolated desktop
+bridge. See [the client guide](../client/README.md) for API address configuration
+and the real Electron/API/MariaDB workflow checks.
 
 ## Try it locally
 

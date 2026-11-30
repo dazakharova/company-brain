@@ -1,15 +1,20 @@
 # Company Brain desktop client
 
 Electron client built with HTML, CSS, and JavaScript. The Customers screen lists
-organisation names, customer IDs, support emails, and sites using fictional mock
-data. Search by full or partial organisation name or customer ID, ignoring case.
-Loading, no-results, and error/retry states are included.
+organisation names, customer IDs, support emails, and sites retrieved from FastAPI
+and MariaDB. Search by full or partial organisation name or customer ID, ignoring
+case and surrounding whitespace. The view uses the supplied design concept’s shared
+tokens/components, navy navigation rail, responsive icon navigation, and Customers
+heading. Devices and Support guides stay disabled until their screens and APIs
+are implemented. Loading, no-results, and error/retry states are included.
+There is no mock customer fallback.
 
 ## Setup
 
 Requires Node.js **22.13+ (22.x) or 24+**, npm, and a graphical desktop session.
 Internet access is needed to install dependencies and download Electron.
-No backend, AWS credentials, or `.env` file is required.
+Start the API/database and initialise customer storage as described in the
+[root README](../README.md). AWS credentials are not required.
 
 From the repository root:
 
@@ -31,10 +36,11 @@ Run from `client/`:
 | `npm run dev` | Launch with Developer Tools. |
 | `npm run lint` | Check JavaScript with ESLint. |
 | `npm run lint:fix` | Apply automatic lint fixes. |
-| `npm test` | Test mock data, search, errors, and cancellation. |
-| `npm run test:ui` | Test interactions in a hidden Electron window; requires a desktop session. |
+| `npm test` | Test HTTP encoding, configuration, invalid responses, errors, timeouts, and cancellation. |
+| `npm run test:ui` | Test listing/search in the actual Electron window against a running, seeded API. Requires a desktop session. |
+| `npm run test:integration` | Start a disposable FastAPI/MariaDB stack, verify the full Electron workflow and outages, then remove the stack. Requires Docker and a desktop session. |
 
-Add `-- --screenshots` to `npm run test:ui` to save desktop and compact previews
+Add `-- --screenshots` to either UI command to save desktop and compact previews
 in `test-results/customers/` (ignored by Git).
 
 ## Client structure
@@ -47,12 +53,16 @@ client/
 ├── package-lock.json
 ├── tests/                   # Service and Electron UI checks
 └── src/
-    ├── main/main.cjs        # Electron lifecycle and native window
+    ├── main/main.cjs        # Electron lifecycle
+    ├── main/window.cjs      # Shared production/test window setup
+    ├── main/customers.cjs   # HTTP adapter and restricted customer IPC
+    ├── main/environment.cjs # Loads public client settings from the root .env
     ├── preload/preload.cjs  # Isolated bridge to the renderer
     └── renderer/
         ├── index.html      # Shared shell and content security policy
         ├── app.js          # Mounts the Customers screen and selects its service
-        ├── styles.css
+        ├── styles.css      # Layout using the supplied design concept
+        ├── design-system/  # Shared design tokens and scoped components
         ├── screens/customers.js
         └── services/customers.js
 ```
@@ -72,17 +82,89 @@ away to cancel requests and remove listeners.
 
 The customer service exposes `list({ query, signal })`, returning a promise of
 records with `customer_id`, `organisation_name`, `support_email`, and `site`.
-Replace the mock service passed from `src/renderer/app.js` when the API is ready.
+The renderer adapter calls the preload bridge; the main process makes
+`GET /customers` requests with the encoded `query` parameter. Requests time out
+after 10 seconds, and a new search cancels its predecessor. HTTP errors, invalid
+JSON/record shapes, and connection failures display the error/retry state.
+
+## API address
+
+Electron automatically reads `COMPANY_BRAIN_API_URL` from the repository root
+`.env`, using the same file you copy from `.env.example` for local setup:
+
+```dotenv
+API_PORT=8000
+COMPANY_BRAIN_API_URL=http://127.0.0.1:8000
+CLIENT_TEST_API_PORT=18007
+```
+
+Keep the API URL's local port in sync with `API_PORT`. HTTP and HTTPS base URLs
+are supported, including a reverse proxy path prefix. Credentials, query strings,
+and fragments are rejected. If `.env` or the setting is absent, the API URL
+defaults to `http://127.0.0.1:8000`. Restart Electron after changing the value.
+
+Shell environment values take precedence over `.env`, so you can select another
+API for one launch. macOS/Linux:
+
+```sh
+COMPANY_BRAIN_API_URL=http://127.0.0.1:8001 npm start
+```
+
+Windows PowerShell:
+
+```powershell
+$env:COMPANY_BRAIN_API_URL = "http://127.0.0.1:8001"
+npm start
+```
+
+For a hosted environment, use its HTTPS API base URL instead. The client loads
+only `COMPANY_BRAIN_API_URL` and `CLIENT_TEST_API_PORT` from the shared `.env`;
+database credentials and internal test switches are not loaded by the client.
+The file path is resolved from the client source, independent of the shell's
+working directory.
+If the API or database is unavailable, the view preserves the query, displays
+**Unable to load customers**, and offers **Try again**. An empty successful
+response displays **No matching customers** (or **No customers yet** for the full
+listing).
+
+## Verify the complete workflow
+
+```sh
+npm run lint
+npm test
+npm run test:integration -- --screenshots
+```
+
+The integration command uses `compose.client-test.yaml`, a separate tmpfs MariaDB
+database, and host API port **18007**. Set `CLIENT_TEST_API_PORT` in the root
+`.env` or shell environment to use another free port. It never uses the development database. The check seeds three demo
+records and inserts a fourth record only in MariaDB to prove that the rendered
+records come from storage. It verifies organisation and ID searches, partial and
+Unicode queries, loading, no matches, clearing/focus, safe rendering, stopping and
+restarting FastAPI, database failure (HTTP 503), retry, an empty database, refresh,
+and the desktop/compact layouts. It removes its containers and network on exit.
+
+`npm run test:ui` uses `COMPANY_BRAIN_API_URL` and expects the three development
+seed customers; it does not stop or change that API/database. Outage, empty-database,
+and storage-only-record checks run only through `test:integration`.
+
+Transport tests also start a local HTTP server to verify malformed responses,
+HTTP failures, URL encoding, cancellation, and timeout without replacing the
+production adapter. Configuration tests verify `.env` loading, shell overrides,
+missing-file fallback, and loading only public client settings.
 
 ## Security
 
 - Context isolation and renderer sandboxing are enabled; renderer Node.js access
   is disabled.
-- The preload exposes only `window.desktop.electronVersion`. Add native features
-  through narrowly scoped preload methods and validated IPC handlers; never
-  expose raw Electron or Node.js APIs.
+- The preload exposes `window.desktop.electronVersion` and only two customer
+  operations: list and cancel. The main process validates IPC arguments and accepts
+  requests only from that window's main frame. API destinations are configured in
+  the main process, never supplied by renderer calls. Raw IPC and Node APIs remain
+  private.
 - The content security policy in `src/renderer/index.html` restricts scripts and
   styles to local files and blocks inline scripts/styles. Keep these in external files.
-- Network requests are blocked by `connect-src 'none'`. When adding HTTP API
-  integration, explicitly allow only the agreed backend origin.
+- Renderer network requests remain blocked by `connect-src 'none'`. HTTP requests
+  run in the main process, so no renderer CORS exception or broad CSP network
+  permission is needed. Requests reject redirects.
 - Page navigation and popup windows are blocked by the main process.

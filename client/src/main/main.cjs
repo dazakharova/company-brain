@@ -1,34 +1,5 @@
 const { app, BrowserWindow } = require('electron');
-const path = require('node:path');
-
-async function createWindow() {
-  const window = new BrowserWindow({
-    title: 'Company Brain',
-    width: 1120,
-    height: 760,
-    minWidth: 640,
-    minHeight: 480,
-    backgroundColor: '#fff',
-    show: false,
-    webPreferences: {
-      preload: path.join(__dirname, '../preload/preload.cjs'),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-    },
-  });
-
-  // Keep this window on the local application and reject popup windows.
-  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  window.webContents.on('will-navigate', (event) => event.preventDefault());
-  window.once('ready-to-show', () => window.show());
-
-  await window.loadFile(path.join(__dirname, '../renderer/index.html'));
-
-  if (process.argv.includes('--dev')) {
-    window.webContents.openDevTools();
-  }
-}
+const { createWindow } = require('./window.cjs');
 
 function handleStartupError(error) {
   console.error('Could not start the Company Brain client:', error);

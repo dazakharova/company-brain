@@ -3,8 +3,9 @@
 Customers are persisted in the existing MariaDB database using the application
 account from Compose. The backend's `app.customers` module provides storage;
 the [customer API](customer-api.md) lists and searches these stored records.
-The Electron screen continues to use its existing mock adapter. CSV importing
-is separate work.
+The Electron Customers screen retrieves these records through the API. See the
+[client guide](../client/README.md) for configuration and end-to-end verification.
+CSV importing is separate work.
 
 ## Structure
 

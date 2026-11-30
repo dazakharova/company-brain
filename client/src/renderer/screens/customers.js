@@ -7,21 +7,21 @@ export function renderCustomersScreen(container, { customerService }) {
   // Only static markup goes into templates. Customer and search text is always
   // assigned with textContent, including when a real service supplies the data.
   container.innerHTML = `
-    <section class="customers-screen" aria-labelledby="customers-title">
-      <h1 id="customers-title" class="visually-hidden">Customers</h1>
-        <form class="search-form" role="search" aria-label="Find customers">
-          <label for="customer-search" class="visually-hidden">Search by organisation name or customer ID</label>
-          <input id="customer-search" type="search" name="query"
+    <section id="customers" class="customers-screen cb-stack" aria-labelledby="customers-title">
+      <h1 id="customers-title">Customers</h1>
+        <form class="search-form cb-search" role="search" aria-label="Find customers">
+          <label for="customer-search" class="cb-sr-only">Search by organisation name or customer ID</label>
+          <input id="customer-search" class="cb-input" type="search" name="query"
             placeholder="Search by organisation name or customer ID"
             autocomplete="off" spellcheck="false">
-          <button id="clear-search" type="button" aria-label="Clear search" hidden>&times;</button>
+          <button id="clear-search" class="cb-search-clear" type="button" aria-label="Clear search" hidden>&times;</button>
         </form>
 
-        <p id="results-status" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></p>
+        <p id="results-status" class="cb-sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
         <div id="customer-results" aria-busy="true">
-          <div class="table-scroll" tabindex="0" role="region" aria-label="Customer results" hidden>
-            <table>
-              <caption class="visually-hidden">Customers and support contact details</caption>
+          <div class="table-scroll cb-table-scroll" tabindex="0" role="region" aria-label="Customer results" hidden>
+            <table class="cb-table">
+              <caption class="cb-sr-only">Customers and support contact details</caption>
               <thead><tr>
                 <th scope="col">Organisation</th>
                 <th scope="col">Customer ID</th>
@@ -31,10 +31,10 @@ export function renderCustomersScreen(container, { customerService }) {
               <tbody id="customer-rows"></tbody>
             </table>
           </div>
-          <div class="result-state" id="customer-state">
+          <div class="result-state cb-state" id="customer-state">
             <p id="state-title"></p>
-            <p id="customer-error" role="alert" hidden></p>
-            <button id="state-action" type="button" hidden></button>
+            <p id="customer-error" class="cb-error" role="alert" hidden></p>
+            <button id="state-action" class="cb-button" type="button" hidden></button>
           </div>
         </div>
     </section>
@@ -105,6 +105,9 @@ export function renderCustomersScreen(container, { customerService }) {
           const cell = document.createElement(field === 'organisation_name' ? 'th' : 'td');
           if (field === 'organisation_name') {
             cell.scope = 'row';
+          }
+          if (field === 'customer_id') {
+            cell.className = 'cb-id';
           }
           cell.textContent = customer[field];
           row.append(cell);
