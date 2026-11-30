@@ -13,3 +13,5 @@
   error responses, and automated API tests.
 - [Customer storage and development data](customer-storage.md): schema setup,
   repeatable seeding, storage usage, and isolated integration tests.
+- [MVP database schema](mvp-database-schema.md): proposed tables, relationship
+  diagram, column definitions, and integrity rules for the complete MVP.
