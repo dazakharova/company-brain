@@ -63,11 +63,23 @@ def get_customer(customer_id: str) -> Customer | None:
     return Customer(**row) if row is not None else None
 
 
-def list_customers() -> list[Customer]:
-    """Retrieve all customers in stable customer_id order."""
+def list_customers(query: str = "") -> list[Customer]:
+    """List customers by ID, optionally matching a literal name/ID substring."""
+    term = query.strip().lower()
+    sql = _SELECT
+    parameters = ()
+    if term:
+        # LIKE has its own wildcards in addition to SQL parameter binding.
+        # Use an explicit escape character so user input stays a literal term.
+        pattern = "%" + term.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%"
+        sql += " WHERE LOWER(organisation_name) LIKE %s ESCAPE '!'"
+        sql += " OR LOWER(customer_id) LIKE %s ESCAPE '!'"
+        parameters = (pattern, pattern)
+    sql += " ORDER BY customer_id"
+
     with connect_database() as connection:
         with connection.cursor(DictCursor) as cursor:
-            cursor.execute(f"{_SELECT} ORDER BY customer_id")
+            cursor.execute(sql, parameters)
             rows = cursor.fetchall()
     return [Customer(**row) for row in rows]
 

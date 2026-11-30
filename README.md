@@ -96,10 +96,12 @@ accounts separately before changing them in `.env`.
 
 | Endpoint | Expected response / purpose |
 | --- | --- |
-| [Process health](http://localhost:8000/health) | HTTP 200, `{"status":"ok"}` |
-| [Database readiness](http://localhost:8000/health/db) | HTTP 200, `{"status":"ok","database":"ok"}` after a real `SELECT 1` through the application account |
-| [Swagger UI](http://localhost:8000/docs) | Interactive API documentation |
-| [OpenAPI schema](http://localhost:8000/openapi.json) | Machine-readable API definition |
+| Process health: [http://localhost:8000/health](http://localhost:8000/health) | HTTP 200, `{"status":"ok"}` |
+| Database readiness: [http://localhost:8000/health/db](http://localhost:8000/health/db) | HTTP 200, `{"status":"ok","database":"ok"}` after a real `SELECT 1` through the application account |
+| Customer listing: [http://localhost:8000/customers](http://localhost:8000/customers) | HTTP 200, JSON array of stored customers; initialise customer storage first as described below |
+| Customer search: [http://localhost:8000/customers?query=West%20Quay](http://localhost:8000/customers?query=West%20Quay) | Optional `query` matches organisation names or customer IDs; no matches return `[]` |
+| Swagger UI: [http://localhost:8000/docs](http://localhost:8000/docs) | Interactive API documentation |
+| OpenAPI schema: [http://localhost:8000/openapi.json](http://localhost:8000/openapi.json) | Machine-readable API definition |
 
 Database readiness returns HTTP 503 with `{"detail":"Database unavailable"}`
 if connecting, authenticating, or querying fails. Connections and reads have
@@ -123,6 +125,8 @@ missing customer IDs and preserves existing records and local edits. It also
 creates the table if needed. Seeding runs only when explicitly requested.
 See [Customer storage](docs/customer-storage.md) for the agreed fields, Python
 storage interface, and isolated MariaDB integration tests.
+See [Customer API](docs/customer-api.md) for the listing/search HTTP contract,
+request examples, and API tests against the isolated MariaDB database.
 
 ## Verify the environment
 
