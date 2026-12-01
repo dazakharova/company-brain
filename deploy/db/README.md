@@ -1,0 +1,63 @@
+# Database LXC (MariaDB)
+
+Setup of the database container for issue #23. The full deployment guide follows in #26.
+
+| | |
+|---|---|
+| Container | `harri-lamp-3`, internal IP `10.0.3.103`, SSH port 23003 |
+| Database server | MariaDB 11.8 (preinstalled, Debian 13 package) |
+| Database | `company_brain` (utf8mb4) |
+| Application account | `company_brain_app@10.0.3.102` (API container only) |
+| Port | 3306, internal network only (not forwarded to the internet) |
+
+## Files
+
+- `60-company-brain.cnf`: copied to `/etc/mysql/mariadb.conf.d/`. MariaDB listens on `127.0.0.1` (local admin, phpMyAdmin) and `10.0.3.103` (internal network). The Debian default `50-server.cnf` stays unchanged; files are read in name order, so `60-…` wins.
+- `create-app-user.sql`: creates the database and the application account. It contains the placeholder `__APP_PASSWORD__`, never a real password.
+
+## Privileges
+
+The application account gets only what the backend code uses today:
+
+| Privilege | Needed by |
+|---|---|
+| `SELECT` | customer list, search and detail queries |
+| `INSERT`, `UPDATE` | `app.seed` (`INSERT … ON DUPLICATE KEY UPDATE` needs both) |
+| `CREATE` | `app.init_db` (`CREATE TABLE IF NOT EXISTS`, incl. inline keys and indexes) |
+
+No `DROP`, `DELETE`, `ALTER` or global privileges. If a later issue needs one of them (for example `ALTER` for a schema change on an existing table), grant it in that issue.
+
+The account is bound to the host `10.0.3.102`. A login from any other container fails with error 1130 (`Host … is not allowed to connect`). There is no firewall rule on port 3306; firewall changes in the school environment need the teacher's approval.
+
+## Setup steps (as root on the database LXC)
+
+```bash
+# 1. Listen address
+cp -p /etc/mysql/mariadb.conf.d/50-server.cnf /etc/mysql/mariadb.conf.d/50-server.cnf.bak-$(date +%F)
+cp 60-company-brain.cnf /etc/mysql/mariadb.conf.d/
+systemctl restart mariadb
+ss -tlnp | grep 3306          # expect 127.0.0.1:3306 and 10.0.3.103:3306
+
+# 2. Database and account (MariaDB root password is asked interactively)
+read -rs APP_PW               # paste a generated password, e.g. from: openssl rand -base64 32 | tr -dc 'A-Za-z0-9' | head -c 32
+sed "s/__APP_PASSWORD__/$APP_PW/" create-app-user.sql | mariadb -u root -p
+unset APP_PW
+rm create-app-user.sql
+```
+
+Store the application password in a password manager only. It is never written to the repository, notes or issue comments. On the API container it is passed to the backend as `DB_PASSWORD` (see #24).
+
+## Verification
+
+From the API container (`10.0.3.102`):
+
+```bash
+mariadb -h 10.0.3.103 -u company_brain_app -p company_brain -e "SELECT CURRENT_USER(); SHOW GRANTS;"
+```
+
+Expected: `company_brain_app@10.0.3.102` and the grants listed above. The same command from the proxy container fails with error 1130. From outside the school network, port 3306 is not reachable.
+
+## Notes
+
+- Verified on 2026-12-01: from the API container `CURRENT_USER()` returns `company_brain_app@10.0.3.102` and `SHOW GRANTS` lists exactly `SELECT, INSERT, UPDATE, CREATE ON company_brain.*` (plus the default `USAGE ON *.*`). The proxy container is rejected with error 1130.
+- The MariaDB 11.8 command line client uses TLS by default. Without a password it rejects the server's self-signed certificate; with the password login it connects without extra flags. PyMySQL in the backend connects without TLS unless configured. Traffic stays on the internal network; whether to enable TLS is open for #24.
