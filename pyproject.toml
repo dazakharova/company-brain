@@ -1,0 +1,27 @@
+[tool.ruff]
+# Python version used by the backend
+target-version = "py311"
+
+# Maximum line length
+line-length = 100
+
+[tool.ruff.lint]
+# Rules to enforce
+select = [
+    "E",    # pycodestyle: style errors
+    "F",    # Pyflakes: logical errors, unused imports, undefined names
+    "W",    # pycodestyle: warnings
+    "I",    # isort: import sorting
+    "B",    # flake8-bugbear: common programming mistakes
+    "UP",   # pyupgrade: modern Python syntax
+    "SIM",  # flake8-simplify: simplify code
+]
+
+# Rules to ignore, if any
+ignore = []
+
+[tool.ruff.format]
+# Formatting conventions
+quote-style = "double"
+indent-style = "space"
+line-ending = "auto"

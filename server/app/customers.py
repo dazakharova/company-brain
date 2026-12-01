@@ -56,10 +56,9 @@ def create_customer(customer: Customer) -> Customer:
 
 def get_customer(customer_id: str) -> Customer | None:
     """Retrieve a customer by its exact, case-sensitive ID."""
-    with connect_database() as connection:
-        with connection.cursor(DictCursor) as cursor:
-            cursor.execute(f"{_SELECT} WHERE customer_id = %s", (customer_id,))
-            row = cursor.fetchone()
+    with connect_database() as connection, connection.cursor(DictCursor) as cursor:
+        cursor.execute(f"{_SELECT} WHERE customer_id = %s", (customer_id,))
+        row = cursor.fetchone()
     return Customer(**row) if row is not None else None
 
 
@@ -77,10 +76,9 @@ def list_customers(query: str = "") -> list[Customer]:
         parameters = (pattern, pattern)
     sql += " ORDER BY customer_id"
 
-    with connect_database() as connection:
-        with connection.cursor(DictCursor) as cursor:
-            cursor.execute(sql, parameters)
-            rows = cursor.fetchall()
+    with connect_database() as connection, connection.cursor(DictCursor) as cursor:
+        cursor.execute(sql, parameters)
+        rows = cursor.fetchall()
     return [Customer(**row) for row in rows]
 
 

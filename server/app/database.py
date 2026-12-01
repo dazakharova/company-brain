@@ -28,10 +28,9 @@ def connect_database(*, autocommit: bool = True) -> pymysql.Connection:
 def check_database() -> None:
     """Open a fresh connection so each check reflects current availability."""
     try:
-        with connect_database() as connection:
-            with connection.cursor() as cursor:
-                cursor.execute("SELECT 1")
-                if cursor.fetchone() != (1,):
-                    raise DatabaseUnavailable("Unexpected database response")
+        with connect_database() as connection, connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+            if cursor.fetchone() != (1,):
+                raise DatabaseUnavailable("Unexpected database response")
     except (pymysql.MySQLError, OSError, KeyError, ValueError) as exc:
         raise DatabaseUnavailable("Database unavailable") from exc
