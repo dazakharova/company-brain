@@ -1,120 +1,159 @@
-// Run UI checks in the real Electron renderer without adding a test dependency.
+// Run against the disposable real API/database via test:integration, or against
+// a separately seeded API via test:ui. The complete workflow uses the production
+// service; targeted screen race/cleanup checks run separately at the end.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { app, BrowserWindow } = require('electron');
+const { execFileSync } = require('node:child_process');
+const { app } = require('electron');
+const { createWindow } = require('../src/main/window.cjs');
 
 app.setPath('userData', fs.mkdtempSync(path.join(os.tmpdir(), 'company-brain-customers-')));
 const timeout = setTimeout(() => {
   console.error('Customers UI checks timed out.');
   app.exit(1);
-}, 20000);
+}, 120000);
+const compose = (...args) => execFileSync('docker', [
+  'compose', '-f', 'compose.client-test.yaml', ...args,
+], { cwd: path.join(__dirname, '../..'), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 
 app.whenReady().then(async () => {
-  const window = new BrowserWindow({
-    width: 1120,
-    height: 760,
-    show: false,
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
-  });
-  await window.loadFile(path.join(__dirname, '../src/renderer/index.html'));
+  const window = await createWindow({ show: false });
+  const run = (code) => window.webContents.executeJavaScript(code);
+  const check = async (condition, message) => {
+    assert.ok(await run(condition), message);
+    console.log(`PASS ${message}`);
+  };
+  const waitFor = async (condition) => {
+    const deadline = Date.now() + 15000;
+    while (!await run(condition)) {
+      if (Date.now() > deadline) {
+        throw new Error(`Timed out: ${condition}\n${await run('document.body.innerText')}`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+  };
+  const settled = "document.querySelector('#customer-results').getAttribute('aria-busy') === 'false'";
+  const rows = "document.querySelectorAll('tbody tr')";
+  const search = async (query, typing = false) => {
+    const loading = await run(`document.querySelector('input').value = ${JSON.stringify(query)};
+      ${typing ? "document.querySelector('input').dispatchEvent(new Event('input', { bubbles: true }))" : "document.querySelector('form').requestSubmit()"};
+      !(${settled}) && document.querySelector('#state-title').textContent.includes('${query.trim() ? 'Searching' : 'Loading'}')`);
+    assert.ok(loading, 'search immediately displays loading state');
+    await waitFor(settled);
+  };
+
+  await waitFor(settled);
+  await check(`${rows}.length >= 3`, 'actual app loads records from FastAPI');
+  await check("document.querySelector('nav[aria-label=\"Main navigation\"] [aria-current=page]').getAttribute('aria-label') === 'Customers'",
+    'design shell marks Customers as the active navigation item');
+  await check("document.querySelectorAll('.rail button:disabled').length === 2",
+    'navigation for screens without APIs stays disabled');
+  await run("document.querySelector('.skip-link').click()");
+  await check("document.activeElement === document.querySelector('#screen')", 'skip link focuses the main content');
+  await check("typeof window.require === 'undefined' && typeof window.desktop.customers.list === 'function'",
+    'sandboxed renderer uses the isolated customer bridge');
+  await check("document.body.textContent.includes('it@westquay.example') && document.body.textContent.includes('Central Office')",
+    'API records include support email and site');
+  await search('  wEsT qUaY  ');
+  await check(`${rows}.length === 1 && ${rows}[0].textContent.includes('CUST-002')`, 'organisation search ignores case and whitespace');
+  await search('cust-003', true);
+  await check(`${rows}.length === 1 && ${rows}[0].textContent.includes('Harbour Room Events')`, 'typing searches customer IDs');
+  await search('cust-00');
+  await check(`${rows}.length === 3`, 'partial customer ID search returns all matches');
+  await run(`document.querySelector('input').value = 'West Quay';
+    document.querySelector('form').requestSubmit();
+    document.querySelector('input').value = 'cust-003';
+    document.querySelector('form').requestSubmit()`);
+  await waitFor(settled);
+  await check(`${rows}.length === 1 && ${rows}[0].textContent.includes('CUST-003')`,
+    'rapid searches cancel obsolete requests and retain the newest API result');
+  await search('<img src=x onerror=alert(1)>');
+  await check(`${rows}.length === 0 && document.querySelector('#state-title').textContent === 'No matching customers' && !document.querySelector('img')`,
+    'no-results state handles unmatched input safely');
+  await run("document.querySelector('#state-action').click()");
+  await waitFor(settled);
+  await check(`${rows}.length >= 3 && document.querySelector('input').value === '' && document.activeElement === document.querySelector('input')`,
+    'clear search restores listing and search focus');
+  await search('it@westquay.example');
+  await check(`${rows}.length === 0`, 'support email is not searched');
+
+  if (process.env.CUSTOMERS_DISPOSABLE_TEST === '1') {
+    await search('live-907');
+    await check(`${rows}.length === 1 && ${rows}[0].textContent.includes('Östergård & <script>stored</script>') && !document.querySelector('script:not([src])')`,
+      'record inserted only in MariaDB appears as safe text through the complete workflow');
+    await search('ÖSTERGÅRD & <script>');
+    await check(`${rows}.length === 1 && ${rows}[0].textContent.includes('LIVE-907')`, 'Unicode and special characters survive HTTP query encoding');
+
+    compose('stop', 'api');
+    await search('West Quay');
+    await check(`${rows}.length === 0 && !document.querySelector('#customer-error').hidden && document.querySelector('#customer-error').textContent === 'Unable to load customers'`,
+      'API unavailable replaces stale rows with connection error');
+    await check("document.querySelector('input').value === 'West Quay'", 'connection error preserves the search');
+    compose('up', '--wait', '--wait-timeout', '90', 'api');
+    await run("document.querySelector('#state-action').click()");
+    await waitFor(settled);
+    await check(`${rows}.length === 1 && ${rows}[0].textContent.includes('CUST-002')`, 'retry recovers the same search after API restart');
+
+    compose('stop', 'db');
+    await search('cust-003');
+    await check(`${rows}.length === 0 && !document.querySelector('#customer-error').hidden`, 'real database failure (HTTP 503) displays an error');
+    compose('up', '--wait', '--wait-timeout', '90', 'db');
+    // The test database uses tmpfs: reinitialise and seed after its restart.
+    compose('exec', '-T', 'api', 'python', '-m', 'app.seed');
+    await run("document.querySelector('#state-action').click()");
+    await waitFor(settled);
+    await check(`${rows}.length === 1 && ${rows}[0].textContent.includes('CUST-003')`, 'retry recovers after database restart');
+
+    compose('exec', '-T', 'api', 'python', '-c',
+      'from app.database import connect_database; c=connect_database(); c.cursor().execute("DELETE FROM customers"); c.close()');
+    await search('');
+    await check("document.querySelector('#state-title').textContent === 'No customers yet'", 'empty real database has its own state');
+    compose('exec', '-T', 'api', 'python', '-m', 'app.seed');
+    await run("document.querySelector('#state-action').click()");
+    await waitFor(settled);
+    await check(`${rows}.length === 3`, 'refresh retrieves newly seeded database records');
+  }
+
+  await run("document.querySelector('#clear-search').click()");
+  await waitFor(settled);
   if (process.argv.includes('--screenshots')) {
     const screenshotDir = path.join(__dirname, '../test-results/customers');
     fs.mkdirSync(screenshotDir, { recursive: true });
-    await window.webContents.executeJavaScript(`new Promise((resolve) => {
-      const timer = setInterval(() => {
-        if (document.querySelectorAll('tbody tr').length === 3) {
-          clearInterval(timer);
-          resolve();
-        }
-      }, 20);
-    })`);
     for (const [name, width, height] of [['desktop', 1120, 760], ['compact', 640, 480]]) {
       window.setSize(width, height);
       await new Promise((resolve) => setTimeout(resolve, 100));
-      const image = await window.webContents.capturePage();
-      fs.writeFileSync(path.join(screenshotDir, `${name}.png`), image.toPNG());
+      fs.writeFileSync(path.join(screenshotDir, `${name}.png`), (await window.webContents.capturePage()).toPNG());
+      await check('document.documentElement.scrollWidth <= window.innerWidth', `${name} layout contains table overflow`);
+      await check(`document.querySelector('.rail').getBoundingClientRect().width === ${width < 960 ? 64 : 184}`,
+        `${name} layout uses the design concept navigation width`);
+      await check(`getComputedStyle(document.querySelector('.nav-link span')).display ${width < 960 ? '===' : '!=='} 'none'`,
+        `${name} layout uses ${width < 960 ? 'accessible icon navigation' : 'visible navigation labels'}`);
     }
-    window.setSize(1120, 760);
   }
-  const passed = await window.webContents.executeJavaScript(`(async () => {
+  const raceChecks = await run(`(async () => {
     const { renderCustomersScreen } = await import('./screens/customers.js');
-    const { createMockCustomersService } = await import('./services/customers.js');
     const host = document.querySelector('#screen');
     const checks = [];
-    const check = (value, message) => {
-      if (!value) { throw new Error(message); }
+    const check = (condition, message) => {
+      if (!condition) { throw new Error(message); }
       checks.push(message);
     };
     const waitFor = async (predicate) => {
-      const end = Date.now() + 3000;
+      const deadline = Date.now() + 3000;
       while (!predicate()) {
-        if (Date.now() > end) { throw new Error('Timed out waiting for UI state'); }
+        if (Date.now() > deadline) { throw new Error('Timed out waiting for screen'); }
         await new Promise((resolve) => setTimeout(resolve, 10));
       }
     };
     const rows = () => host.querySelectorAll('tbody tr');
     const settled = () => host.querySelector('#customer-results').getAttribute('aria-busy') === 'false';
-    const input = () => host.querySelector('input');
     const submit = (query) => {
-      input().value = query;
+      host.querySelector('input').value = query;
       host.querySelector('form').requestSubmit();
     };
-
-    // Verify the actual app entry point before testing injected services.
-    await waitFor(() => rows().length === 3 && settled());
-    check(host.querySelector('h1').textContent === 'Customers', 'app opens the Customers screen');
-    check(rows()[1].textContent.includes('it@westquay.example') &&
-      rows()[1].textContent.includes('Central Office'), 'customer rows include support email and site');
-    check(typeof window.require === 'undefined', 'renderer has no Node access');
-
-    let fail = false;
-    let dispose = renderCustomersScreen(host, {
-      customerService: createMockCustomersService({ delayMs: 80, shouldFail: () => fail }),
-    });
-    check(!host.querySelector('#customer-state').hidden && !settled(), 'loading state appears during requests');
-    await waitFor(settled);
-    submit('  wEsT qUaY  ');
-    await waitFor(settled);
-    check(rows().length === 1 && rows()[0].textContent.includes('CUST-002'), 'form searches organisation names');
-    input().value = 'cust-003';
-    input().dispatchEvent(new Event('input', { bubbles: true }));
-    await waitFor(settled);
-    check(rows().length === 1 && rows()[0].textContent.includes('Harbour Room Events'), 'typing searches customer IDs');
-
-    submit('<img src=x onerror=alert(1)>');
-    await waitFor(settled);
-    check(host.querySelector('#state-title').textContent === 'No matching customers' &&
-      rows().length === 0 && !host.querySelector('img'), 'no-results state safely displays an unmatched query');
-    host.querySelector('#state-action').click();
-    await waitFor(settled);
-    check(rows().length === 3 && input().value === '' && document.activeElement === input(),
-      'clearing an empty search restores the directory and focuses search');
-
-    fail = true;
-    submit('Birchline');
-    await waitFor(settled);
-    check(host.querySelector('[role=alert]').textContent === 'Unable to load customers' &&
-      !host.querySelector('[role=alert]').hidden && rows().length === 0, 'error replaces stale customer results');
-    check(input().value === 'Birchline', 'failed search text is preserved');
-    fail = false;
-    host.querySelector('#state-action').click();
-    await waitFor(settled);
-    check(rows().length === 1 && rows()[0].textContent.includes('CUST-001'), 'retry recovers using the same search');
-    host.querySelector('#clear-search').click();
-    await waitFor(settled);
-    check(rows().length === 3 && host.querySelector('#clear-search').hidden, 'clear button restores all customers');
-    dispose();
-
-    dispose = renderCustomersScreen(host, { customerService: { list: async () => [] } });
-    await waitFor(settled);
-    check(host.querySelector('#state-title').textContent === 'No customers yet', 'empty directory has its own state');
-    host.querySelector('#state-action').click();
-    check(!settled(), 'empty directory refresh starts a new request');
-    await waitFor(settled);
-    dispose();
-
+    let dispose;
     let resolveOld;
     let resolveNew;
     let firstSignal;
@@ -147,10 +186,7 @@ app.whenReady().then(async () => {
     check(disposedSignal.aborted && host.textContent === 'Another screen', 'cleanup cancels work without changing another screen');
     return checks;
   })()`);
-  assert.ok(passed.length >= 15);
-  for (const message of passed) {
-    console.log(`PASS ${message}`);
-  }
+  for (const message of raceChecks) { console.log('PASS ' + message); }
   clearTimeout(timeout);
   window.destroy();
   app.quit();

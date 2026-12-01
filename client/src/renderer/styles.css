@@ -1,62 +1,101 @@
-:root {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  color: #222;
-  background: #fff;
-  font-size: 14px;
-  line-height: 1.5;
-}
+@import url('./design-system/tokens.css');
+@import url('./design-system/components.css');
 
-* { box-sizing: border-box; }
-[hidden] { display: none !important; }
 body { margin: 0; }
-main { max-width: 1120px; margin: 0 auto; padding: 32px; }
-p { margin: 0; }
-button, input { font: inherit; color: inherit; }
-button { cursor: pointer; }
-button:focus-visible, input:focus-visible, .table-scroll:focus-visible {
-  outline: 2px solid #555;
-  outline-offset: 3px;
+.app-shell {
+  display: grid;
+  grid-template-columns: var(--cb-rail-width) minmax(0, 1fr);
+  min-height: 100vh;
 }
-
-.search-form { position: relative; margin-bottom: 24px; }
-input {
+.rail {
+  padding: 28px 12px;
+  color: var(--cb-color-rail-text);
+  background: var(--cb-color-rail);
+}
+.cb-ui .brand {
+  display: block;
+  margin-bottom: var(--cb-space-8);
+  padding: 0 var(--cb-space-3);
+  color: var(--cb-color-surface);
+  font-size: 17px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.rail nav { display: grid; gap: var(--cb-space-1); }
+.cb-ui .nav-link {
+  display: flex;
+  align-items: center;
+  gap: var(--cb-space-3);
   width: 100%;
-  height: 40px;
-  padding: 8px 40px 8px 12px;
-  border: 1px solid #bbb;
-  border-radius: 4px;
-  background: #fff;
-}
-input::placeholder { color: #666; }
-input::-webkit-search-cancel-button { display: none; }
-#clear-search {
-  position: absolute;
-  right: 4px;
-  top: 4px;
-  width: 32px;
-  height: 32px;
-  padding: 0;
+  min-height: 44px;
+  padding: var(--cb-space-3);
   border: 0;
+  border-left: 2px solid transparent;
+  border-radius: var(--cb-radius);
+  color: var(--cb-color-rail-text);
   background: transparent;
-  color: #666;
-  font-size: 22px;
-  line-height: 1;
+  text-align: left;
+  text-decoration: none;
 }
-#clear-search:hover { color: #111; }
-.table-scroll { overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; text-align: left; }
-th, td { padding: 12px; border-bottom: 1px solid #e5e5e5; }
-thead th { color: #666; font-size: 12px; font-weight: 500; white-space: nowrap; }
-tbody th { min-width: 190px; font-weight: 500; }
-td:nth-child(2) { white-space: nowrap; }
-td:nth-child(3) { overflow-wrap: anywhere; }
-td:last-child { min-width: 130px; }
-.result-state { padding: 24px 0; color: #666; }
-#customer-error { color: #a22c32; }
-#state-action { margin-top: 12px; padding: 6px 12px; border: 1px solid #bbb; border-radius: 4px; background: #fff; }
-#state-action:hover { background: #f5f5f5; }
-.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
-@media (max-width: 760px) {
-  main { padding: 20px; }
-  th, td { padding: 10px; }
+.nav-link:disabled { opacity: 0.6; cursor: default; }
+.nav-link:not(:disabled):hover { background: var(--cb-color-rail-active); }
+.cb-ui .nav-link[aria-current="page"] {
+  border-left-color: var(--cb-color-primary);
+  color: var(--cb-color-surface);
+  background: var(--cb-color-rail-active);
+}
+.nav-icon {
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#screen {
+  width: 100%;
+  max-width: 1240px;
+  min-width: 0;
+  margin: 0 auto;
+  padding: var(--cb-space-8);
+  background: var(--cb-color-surface);
+}
+.skip-link {
+  position: fixed;
+  top: -80px;
+  left: 12px;
+  z-index: 20;
+  padding: var(--cb-space-3);
+  background: var(--cb-color-surface);
+}
+.skip-link:focus { top: 8px; }
+#customer-results { min-width: 0; }
+.cb-state { color: var(--cb-color-muted); }
+.cb-table tbody th { min-width: 190px; }
+.cb-table td:last-child { min-width: 130px; }
+@media (max-width: 959px) {
+  .app-shell { grid-template-columns: 64px minmax(0, 1fr); }
+  .rail { padding: 24px 8px; }
+  .cb-ui .brand {
+    height: 30px;
+    overflow: hidden;
+    padding: 0;
+    font-size: 0;
+    text-align: center;
+  }
+  .brand::before { content: "CB"; font-size: 17px; }
+  .cb-ui .nav-link { justify-content: center; padding: 12px 10px; }
+  .nav-link span { display: none; }
+}
+@media (max-width: 639px) {
+  #screen { padding: var(--cb-space-6) var(--cb-space-4); }
+  .cb-ui h1 { font-size: 24px; }
+}
+@media print {
+  .rail, .skip-link { display: none; }
+  .app-shell { display: block; }
+  #screen { padding: 0; }
 }

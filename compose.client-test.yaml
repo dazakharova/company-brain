@@ -1,0 +1,39 @@
+# Disposable end-to-end environment, separate from the development database.
+name: company-brain-client-test
+
+services:
+  db:
+    image: mariadb:11.4
+    environment:
+      MARIADB_DATABASE: company_brain_client_test
+      MARIADB_USER: client_test
+      MARIADB_PASSWORD: client-test-password
+      MARIADB_ROOT_PASSWORD: client-test-root-password
+    tmpfs:
+      - /var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 2s
+      timeout: 5s
+      start_period: 30s
+      retries: 30
+
+  api:
+    build: ./server
+    ports:
+      - "127.0.0.1:${CLIENT_TEST_API_PORT:-18007}:8000"
+    environment:
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_NAME: company_brain_client_test
+      DB_USER: client_test
+      DB_PASSWORD: client-test-password
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/db', timeout=8).close()"]
+      interval: 2s
+      timeout: 10s
+      start_period: 10s
+      retries: 30

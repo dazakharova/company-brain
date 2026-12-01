@@ -30,11 +30,18 @@ npm ci
 npm start
 ```
 
-The Electron window opens the Customers screen with searchable fictional customer
-records, support email addresses, and office/site details. The client runs
-locally without the server, AWS credentials, or an `.env` file. The first install
-and first launch need internet access to download npm packages and the Electron
-binary.
+The Electron window opens the Customers screen with customer records retrieved
+from FastAPI and MariaDB, including support email addresses and office/site details.
+Start the API/database and initialise customer storage using the instructions below
+before launching the client. No AWS credentials are needed. The first install needs
+internet access to download npm packages and the Electron binary.
+
+The client reads `COMPANY_BRAIN_API_URL` from the repository root `.env` at
+startup, defaulting to `http://127.0.0.1:8000` if it is absent. Set that URL to
+match the local `API_PORT`, or to your hosted API address. Shell environment
+values override `.env` (for example,
+`COMPANY_BRAIN_API_URL=http://127.0.0.1:8001 npm start`). See
+[client/README.md](client/README.md) for configuration and integration checks.
 
 Run the client in a graphical desktop session on macOS, Windows, or Linux.
 See [client/README.md](client/README.md) for development commands, linting,
@@ -83,6 +90,8 @@ to the host. The API is published on the host's loopback interface.
 | Setting in `.env` | Purpose |
 | --- | --- |
 | `API_PORT` | Host API port; defaults to `8000` |
+| `COMPANY_BRAIN_API_URL` | Electron API base URL; keep its local port in sync with `API_PORT` |
+| `CLIENT_TEST_API_PORT` | Disposable Electron integration-test API port; defaults to `18007` |
 | `DB_NAME` | Database created on first initialization |
 | `DB_USER` | Application account; must not be `root` |
 | `DB_PASSWORD` | Application account password |
@@ -191,8 +200,9 @@ start the environment again to initialize it with the current `.env` settings.
 - **Missing settings:** copy `.env.example` to `.env` and fill in all database
   settings. Run `docker compose config --quiet` to validate without printing passwords.
 - **Port 8000 in use:** stop an old standalone backend container if present, or
-  set `API_PORT=8001` in `.env` and rerun `docker compose up --wait`. Use port 8001
-  in URLs and set `BACKEND_URL=http://localhost:8001` for tests. On macOS/Linux:
+  set `API_PORT=8001` and `COMPANY_BRAIN_API_URL=http://127.0.0.1:8001` in `.env`,
+  rerun `docker compose up --wait`, and restart Electron. Use port 8001 in URLs
+  and set `BACKEND_URL=http://localhost:8001` for the Python smoke tests. On macOS/Linux:
   `BACKEND_URL=http://localhost:8001 python3 -m unittest discover -s server/tests -v`.
   In PowerShell, first run `$env:BACKEND_URL = "http://localhost:8001"`.
 - **Database readiness fails or startup times out:** inspect

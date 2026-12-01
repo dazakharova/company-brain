@@ -1,0 +1,32 @@
+/* Shared design values from the Company Brain design concept. */
+:root {
+  --cb-color-canvas: #f6f7f9;
+  --cb-color-surface: #ffffff;
+  --cb-color-ink: #1b2937;
+  --cb-color-muted: #566577;
+  --cb-color-border: #d9e0e7;
+  --cb-color-control-border: #7d8b9b;
+  --cb-color-rail: #152b3c;
+  --cb-color-rail-text: #c3cfda;
+  --cb-color-rail-active: #294152;
+  --cb-color-primary: #b54723;
+  --cb-color-primary-hover: #96381a;
+  --cb-color-success: #176344;
+  --cb-color-success-soft: #eaf5ee;
+  --cb-color-warning: #80510c;
+  --cb-color-warning-soft: #fff5df;
+  --cb-color-danger: #ab3039;
+  --cb-color-focus: #2563eb;
+  --cb-color-focus-on-dark: #91b5ff;
+  --cb-font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --cb-font-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+  --cb-space-1: 4px;
+  --cb-space-2: 8px;
+  --cb-space-3: 12px;
+  --cb-space-4: 16px;
+  --cb-space-6: 24px;
+  --cb-space-8: 32px;
+  --cb-radius: 6px;
+  --cb-control-height: 40px;
+  --cb-rail-width: 184px;
+}

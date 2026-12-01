@@ -1,0 +1,51 @@
+.cb-ui { font-family: var(--cb-font-sans); font-size: 14px; line-height: 1.5; color: var(--cb-color-ink); background: var(--cb-color-canvas); }
+.cb-ui *, .cb-ui *::before, .cb-ui *::after { box-sizing: border-box; }
+.cb-ui [hidden] { display: none !important; }
+.cb-ui :where(h1,h2,h3,p,dl,dd) { margin: 0; }
+.cb-ui h1 { font-size: 26px; line-height: 1.25; font-weight: 600; letter-spacing: -0.02em; }
+.cb-ui h2 { font-size: 18px; font-weight: 600; }
+.cb-ui h3 { font-size: 16px; font-weight: 600; }
+.cb-ui a { color: var(--cb-color-primary); text-underline-offset: 3px; }
+.cb-ui :where(button,input,select) { font: inherit; color: inherit; }
+.cb-ui :where(a,button,input,summary,[tabindex]):focus-visible { outline: 3px solid var(--cb-color-focus); outline-offset: 3px; }
+.cb-on-dark { --cb-color-focus: var(--cb-color-focus-on-dark); }
+.cb-muted { color: var(--cb-color-muted); }
+.cb-id { font-family: var(--cb-font-mono); font-size: 13px; white-space: nowrap; }
+.cb-stack { display: grid; align-content: start; gap: var(--cb-space-6); min-width: 0; }
+.cb-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--cb-space-3); }
+.cb-button { display: inline-flex; align-items: center; justify-content: center; min-height: var(--cb-control-height); padding: 8px 14px; border: 1px solid var(--cb-color-control-border); border-radius: var(--cb-radius); background: var(--cb-color-surface); color: var(--cb-color-ink); text-decoration: none; cursor: pointer; }
+.cb-button:hover { background: var(--cb-color-canvas); }
+.cb-button--primary { color: var(--cb-color-surface) !important; background: var(--cb-color-primary); border-color: var(--cb-color-primary); }
+.cb-button--primary:hover { background: var(--cb-color-primary-hover); }
+.cb-input { width: 100%; min-width: 0; height: var(--cb-control-height); padding: 8px 40px 8px 12px; border: 1px solid var(--cb-color-control-border); border-radius: var(--cb-radius); background: var(--cb-color-surface); }
+.cb-input::placeholder { color: var(--cb-color-muted); }
+.cb-input::-webkit-search-cancel-button { display: none; }
+.cb-search { position: relative; width: min(100%, 640px); }
+.cb-search-clear { position: absolute; top: 0; right: 0; width: 40px; height: 40px; border: 0; background: transparent; color: var(--cb-color-muted); font-size: 22px !important; cursor: pointer; border-radius: var(--cb-radius); }
+.cb-table-scroll { overflow-x: auto; }
+.cb-table { width: 100%; min-width: 580px; border-collapse: collapse; text-align: left; }
+.cb-table :where(th,td) { padding: 14px 12px; border-bottom: 1px solid var(--cb-color-border); vertical-align: middle; }
+.cb-table thead th { color: var(--cb-color-muted); font-size: 12px; font-weight: 500; white-space: nowrap; }
+.cb-table th:first-child, .cb-table td:first-child { padding-left: 0; }
+.cb-table tbody th { font-weight: 500; }
+.cb-table tbody tr:hover { background: var(--cb-color-canvas); }
+.cb-table td { overflow-wrap: anywhere; }
+.cb-badge { display: inline-block; padding: 3px 8px; border-radius: var(--cb-radius); color: var(--cb-color-muted); background: var(--cb-color-canvas); font-size: 12px; font-weight: 500; white-space: nowrap; }
+.cb-badge--success { color: var(--cb-color-success); background: var(--cb-color-success-soft); }
+.cb-badge--warning { color: var(--cb-color-warning); background: var(--cb-color-warning-soft); }
+.cb-kv { display: grid; grid-template-columns: 140px minmax(0,1fr); gap: 12px 24px; }
+.cb-kv dt { color: var(--cb-color-muted); }
+.cb-kv dd { overflow-wrap: anywhere; }
+.cb-section { display: grid; gap: var(--cb-space-3); padding-top: var(--cb-space-6); border-top: 1px solid var(--cb-color-border); min-width: 0; }
+.cb-state { padding: var(--cb-space-6) 0; }
+.cb-state p + * { margin-top: var(--cb-space-3); }
+.cb-error { color: var(--cb-color-danger); }
+.cb-prose { max-width: 70ch; line-height: 1.7; overflow-wrap: anywhere; }
+.cb-prose :where(h2,h3,h4) { margin: 24px 0 8px; }
+.cb-prose > :first-child { margin-top: 0; }
+.cb-prose :where(p,ul,ol) { margin: 0 0 16px; }
+.cb-prose li + li { margin-top: 4px; }
+.cb-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+@media (max-width: 639px) { .cb-kv { grid-template-columns: 110px minmax(0,1fr); gap: 12px; } }
+@media (prefers-reduced-motion: reduce) { .cb-ui * { animation: none !important; transition: none !important; } }
+@media (forced-colors: active) { .cb-badge,.cb-button { border: 1px solid CanvasText; } }
