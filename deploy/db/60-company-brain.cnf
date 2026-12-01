@@ -1,0 +1,6 @@
+# Company Brain (#23): installed on the database LXC (10.0.3.103) as
+# /etc/mysql/mariadb.conf.d/60-company-brain.cnf
+# Listen on localhost (phpMyAdmin, local admin) and on the internal network.
+# Which host may log in is restricted per account (company_brain_app@10.0.3.102).
+[mariadbd]
+bind-address = 127.0.0.1,10.0.3.103
