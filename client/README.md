@@ -43,6 +43,16 @@ Run from `client/`:
 Add `-- --screenshots` to either UI command to save desktop and compact previews
 in `test-results/customers/` (ignored by Git).
 
+## GitHub Actions
+
+The [client workflow](../.github/workflows/client-checks.yml) runs only for pull
+requests targeting `main` that change `client/**`, including updates to those PRs.
+Server-only PRs and direct pushes to `main` do not trigger it.
+
+It runs lint, JavaScript tests, and unattended Electron UI checks as separate jobs
+on Ubuntu, using Node.js from `.nvmrc` and `npm ci`. Electron uses Xvfb with
+`--no-sandbox` for CI testing. View results and failure logs in the PR's **Checks** tab.
+
 ## Client structure
 
 ```text
