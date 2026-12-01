@@ -40,10 +40,13 @@ ss -tlnp | grep 3306          # expect 127.0.0.1:3306 and 10.0.3.103:3306
 
 # 2. Database and account (MariaDB root password is asked interactively)
 read -rs APP_PW               # paste a generated password, e.g. from: openssl rand -base64 32 | tr -dc 'A-Za-z0-9' | head -c 32
-sed "s/__APP_PASSWORD__/$APP_PW/" create-app-user.sql | mariadb -u root -p
+[[ "$APP_PW" =~ ^[A-Za-z0-9]{24,}$ ]] || { echo "Use letters and digits only (24+)."; unset APP_PW; }
+[[ -n "$APP_PW" ]] && sed "s/__APP_PASSWORD__/$APP_PW/" create-app-user.sql | mariadb -u root -p
 unset APP_PW
 rm create-app-user.sql
 ```
+
+The password must contain only letters and digits, at least 24 characters. `sed` and the SQL string would break or silently change a password that contains characters such as `&`, `/`, `\` or `'`. The check stops before anything is sent to MariaDB, so an invalid or empty password never creates the account. If you generate the password in a password manager, set its generator to letters and digits only (no symbols).
 
 Store the application password in a password manager only. It is never written to the repository, notes or issue comments. On the API container it is passed to the backend as `DB_PASSWORD` (see #24).
 
