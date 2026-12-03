@@ -12,16 +12,19 @@ platform allows.
 
 ## Install Ruff
 
-Use Python 3.11 or newer. On macOS or Linux:
+Use Python 3.11 or newer. Run these commands from the repository root to install
+the Ruff version pinned in `server/requirements-dev.txt`.
+
+On macOS or Linux:
 
 ```sh
-python3 -m pip install ruff==0.17.6
+python3 -m pip install -r server/requirements-dev.txt
 ```
 
 On Windows:
 
 ```powershell
-py -3 -m pip install ruff==0.17.6
+py -3 -m pip install -r server/requirements-dev.txt
 ```
 
 Installing Ruff in a virtual environment is recommended.
