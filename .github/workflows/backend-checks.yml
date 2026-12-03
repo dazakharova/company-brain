@@ -1,0 +1,124 @@
+name: Backend checks
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'server/**'
+  push:
+    branches: [main]
+    paths:
+      - 'server/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Backend lint and formatting
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: server/requirements-dev.txt
+      - name: Install lint dependencies
+        run: python -m pip install -r server/requirements-dev.txt
+      - name: Check backend lint
+        run: python -m ruff check --output-format=github server
+      - name: Check backend formatting
+        run: python -m ruff format --check server
+
+  tests:
+    name: Backend API and storage tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_DATABASE: company_brain_ci_test
+          MARIADB_USER: backend_test
+          MARIADB_PASSWORD: backend-test-password
+          MARIADB_ROOT_PASSWORD: backend-test-root-password
+        # Docker assigns a free host port; each job gets its own fresh database.
+        ports:
+          - 3306/tcp
+        options: >-
+          --tmpfs /var/lib/mysql
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-start-period 30s
+          --health-retries 30
+    env:
+      PYTHONPATH: server
+      DB_HOST: 127.0.0.1
+      DB_NAME: company_brain_ci_test
+      DB_USER: backend_test
+      DB_PASSWORD: backend-test-password
+      BACKEND_URL: http://127.0.0.1:8000
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: server/requirements.txt
+      - name: Install backend dependencies
+        run: python -m pip install -r server/requirements.txt
+      - name: Run customer API and storage integration tests
+        env:
+          DB_PORT: ${{ job.services.mariadb.ports['3306'] }}
+        run: python -m unittest discover -s server/tests/storage -v
+      - name: Run API smoke tests
+        env:
+          DB_PORT: ${{ job.services.mariadb.ports['3306'] }}
+        run: |
+          python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 > "$RUNNER_TEMP/backend-api.log" 2>&1 &
+          api_pid=$!
+          trap 'kill "$api_pid" 2>/dev/null || true; wait "$api_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error \
+            --retry 30 --retry-connrefused --retry-all-errors --retry-delay 1 \
+            --max-time 5 "$BACKEND_URL/health/db"
+          python -m unittest discover -s server/tests -v
+      - name: Show API and database logs on failure
+        if: failure()
+        env:
+          MARIADB_CONTAINER: ${{ job.services.mariadb.id }}
+        run: |
+          if [ -f "$RUNNER_TEMP/backend-api.log" ]; then
+            echo '::group::Backend API logs'
+            cat "$RUNNER_TEMP/backend-api.log"
+            echo '::endgroup::'
+          fi
+          echo '::group::MariaDB logs'
+          docker logs "$MARIADB_CONTAINER"
+          echo '::endgroup::'
+
+  docker:
+    name: Backend Docker build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build backend image
+        run: docker build --tag company-brain-backend:ci ./server
