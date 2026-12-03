@@ -15,13 +15,13 @@ platform allows.
 Use Python 3.11 or newer. On macOS or Linux:
 
 ```sh
-python3 -m pip install ruff
+python3 -m pip install ruff==0.17.6
 ```
 
 On Windows:
 
 ```powershell
-py -3 -m pip install ruff
+py -3 -m pip install ruff==0.17.6
 ```
 
 Installing Ruff in a virtual environment is recommended.
