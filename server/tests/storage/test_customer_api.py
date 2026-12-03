@@ -3,9 +3,9 @@
 import json
 import os
 import socket
-from threading import Thread
 import time
 import unittest
+from threading import Thread
 from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.parse import urlencode
@@ -13,7 +13,6 @@ from urllib.request import urlopen
 
 import pymysql
 import uvicorn
-
 from app.customers import Customer, create_customer, list_customers
 from app.database import connect_database
 from app.init_db import initialise_schema
@@ -32,9 +31,7 @@ class CustomerAPITests(unittest.TestCase):
         cls.listener.bind(("127.0.0.1", 0))
         cls.base_url = f"http://127.0.0.1:{cls.listener.getsockname()[1]}"
         cls.server = uvicorn.Server(uvicorn.Config(app, log_level="error"))
-        cls.thread = Thread(
-            target=cls.server.run, kwargs={"sockets": [cls.listener]}, daemon=True
-        )
+        cls.thread = Thread(target=cls.server.run, kwargs={"sockets": [cls.listener]}, daemon=True)
         cls.addClassCleanup(cls.stop_server)
         cls.thread.start()
         deadline = time.monotonic() + 10
@@ -50,9 +47,8 @@ class CustomerAPITests(unittest.TestCase):
         cls.listener.close()
 
     def setUp(self):
-        with connect_database() as connection:
-            with connection.cursor() as cursor:
-                cursor.execute("DROP TABLE IF EXISTS customers")
+        with connect_database() as connection, connection.cursor() as cursor:
+            cursor.execute("DROP TABLE IF EXISTS customers")
         initialise_schema()
 
     def get(self, query=None, *, path="/customers"):
@@ -164,9 +160,8 @@ class CustomerAPITests(unittest.TestCase):
         self.assertEqual(self.get(), (200, []))
 
     def test_query_failure_returns_503_and_recovers(self):
-        with connect_database() as connection:
-            with connection.cursor() as cursor:
-                cursor.execute("DROP TABLE customers")
+        with connect_database() as connection, connection.cursor() as cursor:
+            cursor.execute("DROP TABLE customers")
         self.assertEqual(self.get(), (503, {"detail": "Database unavailable"}))
         initialise_schema()
         self.assertEqual(self.get(), (200, []))

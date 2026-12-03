@@ -1,12 +1,10 @@
 """MariaDB integration tests. Run with compose.storage-test.yaml, not the dev DB."""
 
-from concurrent.futures import ThreadPoolExecutor
 import os
 import subprocess
 import sys
 import unittest
-
-from pydantic import ValidationError
+from concurrent.futures import ThreadPoolExecutor
 
 from app.customers import (
     Customer,
@@ -19,6 +17,7 @@ from app.customers import (
 from app.database import connect_database
 from app.init_db import initialise_schema
 from app.seed import DEVELOPMENT_CUSTOMERS, seed_customers
+from pydantic import ValidationError
 
 
 class CustomerStorageTests(unittest.TestCase):
@@ -29,9 +28,8 @@ class CustomerStorageTests(unittest.TestCase):
             raise RuntimeError("Storage tests require a disposable DB_NAME ending in _test")
 
     def setUp(self):
-        with connect_database() as connection:
-            with connection.cursor() as cursor:
-                cursor.execute("DROP TABLE IF EXISTS customers")
+        with connect_database() as connection, connection.cursor() as cursor:
+            cursor.execute("DROP TABLE IF EXISTS customers")
         initialise_schema()
 
     def test_round_trip_persists_all_fields_across_connections(self):
@@ -58,9 +56,7 @@ class CustomerStorageTests(unittest.TestCase):
         self.assertEqual(list_customers(), [original])
 
     def test_ids_are_exact_and_queries_are_parameterised(self):
-        customer = DEVELOPMENT_CUSTOMERS[0].model_copy(
-            update={"customer_id": "CUST-' OR 1=1 --"}
-        )
+        customer = DEVELOPMENT_CUSTOMERS[0].model_copy(update={"customer_id": "CUST-' OR 1=1 --"})
         create_customer(customer)
         self.assertEqual(get_customer(customer.customer_id), customer)
         self.assertIsNone(get_customer(customer.customer_id.lower()))
@@ -94,9 +90,8 @@ class CustomerStorageTests(unittest.TestCase):
         self.assertEqual(len(list_customers()), 4)
 
     def test_seed_commands_work_on_an_empty_database(self):
-        with connect_database() as connection:
-            with connection.cursor() as cursor:
-                cursor.execute("DROP TABLE customers")
+        with connect_database() as connection, connection.cursor() as cursor:
+            cursor.execute("DROP TABLE customers")
         for module in ("app.init_db", "app.init_db", "app.seed", "app.seed"):
             result = subprocess.run(
                 [sys.executable, "-m", module],
@@ -109,9 +104,8 @@ class CustomerStorageTests(unittest.TestCase):
         self.assertEqual(list_customers(), list(DEVELOPMENT_CUSTOMERS))
 
     def test_seed_initialises_missing_schema(self):
-        with connect_database() as connection:
-            with connection.cursor() as cursor:
-                cursor.execute("DROP TABLE customers")
+        with connect_database() as connection, connection.cursor() as cursor:
+            cursor.execute("DROP TABLE customers")
         self.assertEqual(seed_customers(), 3)
         self.assertEqual(list_customers(), list(DEVELOPMENT_CUSTOMERS))
 
@@ -140,9 +134,8 @@ class CustomerStorageTests(unittest.TestCase):
         }
         for field, limit in limits.items():
             for value in (None, "", "x" * (limit + 1)):
-                with self.subTest(field=field, value=value):
-                    with self.assertRaises(ValidationError):
-                        Customer(**(valid | {field: value}))
+                with self.subTest(field=field, value=value), self.assertRaises(ValidationError):
+                    Customer(**(valid | {field: value}))
             missing = valid.copy()
             del missing[field]
             with self.assertRaises(ValidationError):
