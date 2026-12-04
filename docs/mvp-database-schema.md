@@ -5,8 +5,9 @@ This design covers the five core areas in the project requirements: customers, l
 **Implementation status:** all five tables are defined in versioned migrations:
 `0001_customers` and `0002_mvp_tables`. The customer definition still matches
 `docs/images/customer-schema.png`. See [Database migrations](database-migrations.md)
-to apply the schema locally or on the server. APIs/screens for the other datasets
-and data importing are separate work; this task creates their storage structure.
+to apply the schema locally or on the server. The [admin importer](data-import.md)
+loads all five datasets. Only the customer listing/search API and screen are
+currently implemented; the other APIs/screens remain separate work.
 
 ## Table overview
 
@@ -157,7 +158,10 @@ One row per agreement PDF, including expired agreements. Fields map directly to 
 | | `valid_until` | `DATE` | `NOT NULL`; on or after `valid_from` | `2027-09-30`; inclusive |
 | | `pdf_path` | `VARCHAR(1024)` | `NOT NULL` | `agreements/agr-002-2026b.pdf`, relative to the configured document root |
 
-Store the PDF file in persistent document storage and its relative path in MariaDB. For local sample data, the document root is `sample-data/`. The backend resolves the path and serves the PDF so the client can open it.
+Store the PDF file in persistent document storage and its relative path in MariaDB.
+Local Compose mounts `sample-data/` at `/documents` by default. The importer
+validates PDF references against the configured document root. The PDF-serving
+endpoint is separate future API work; it should use the same persistent root.
 
 Select an applicable agreement by customer and the relevant local calendar date: `valid_from <= date AND valid_until >= date`. Derive labels such as Current, Expired, and Upcoming from those dates; do not store a separate status that can become stale. Show all matching agreements if periods overlap rather than silently choosing one.
 
@@ -167,7 +171,8 @@ Keep agreement terms in the PDF for the MVP. A `support_plan` label alone does n
 
 One row per guide revision imported from the Markdown files. The storage design
 keeps Markdown content in MariaDB; the supplied `.md` files remain input fixtures.
-The importer and future guide editor should use this single maintenance location.
+An admin can update stored content by importing a prepared batch. The future guide
+editor/search API should use MariaDB as its single maintenance location.
 
 | Key | Column | MariaDB type | Constraints | Meaning / example |
 | --- | --- | --- | --- | --- |
@@ -207,8 +212,8 @@ Use InnoDB and `utf8mb4`, matching the existing customer table. New identifiers 
 
 The foreign keys use `ON DELETE RESTRICT` and `ON UPDATE RESTRICT`. Stable IDs
 and restrictive deletes protect linked records and ticket history. Laptop
-ownership transfers are outside this MVP: changing a linked laptop's customer
-would require an explicit design for preserving historical ownership.
+ownership transfers are outside this MVP: the importer rejects changes to an
+existing laptop's customer, preserving historical ownership.
 
 ### Database checks
 

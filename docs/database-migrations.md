@@ -24,6 +24,8 @@ docker compose exec api python -m app.migrate check
 `current` shows the applied version; `upgrade` applies pending revisions;
 `check` fails if revisions remain pending. `history` lists available revisions.
 The existing `app.init_db` command delegates to `upgrade` for compatibility.
+Make shortcuts: `make db-migrate`, `make db-status`, `make db-check` and
+`make db-history`. `make db-init` remains an alias for `make db-migrate`.
 
 ## Existing data and failures
 
