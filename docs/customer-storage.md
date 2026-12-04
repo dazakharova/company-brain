@@ -5,7 +5,8 @@ account from Compose. The backend's `app.customers` module provides storage;
 the [customer API](customer-api.md) lists and searches these stored records.
 The Electron Customers screen retrieves these records through the API. See the
 [client guide](../client/README.md) for configuration and end-to-end verification.
-CSV importing is separate work.
+File imports use the [admin import command](data-import.md), which can update
+existing records. Development seeding retains its insert-missing behaviour.
 
 ## Structure
 

@@ -1,8 +1,12 @@
 # Python linting and formatting
 
 The backend is checked and formatted with [Ruff](https://docs.astral.sh/ruff/).
-Run Ruff commands directly from the repository root; this project does not use a
-Makefile.
+From the repository root, `make backend-install` installs the development tools
+in `.venv`, and `make backend-check` runs lint and formatting checks. Use
+`make backend-fix` or `make backend-format` to apply changes. Run `make help`
+for other shortcuts. The equivalent direct Ruff commands are documented below.
+The Makefile selects `.venv/Scripts/python.exe` on Windows and `.venv/bin/python`
+on macOS/Linux, so activating the virtual environment is not required for these targets.
 
 Ruff reads the project configuration from `pyproject.toml`. It targets Python
 3.11, uses a 100-character line length, and enables pycodestyle, Pyflakes,

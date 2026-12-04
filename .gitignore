@@ -16,6 +16,7 @@ Desktop.ini
 !.env.example
 !.env.*.example
 .envrc
+Makefile.local
 .direnv/
 
 # Credentials and private keys

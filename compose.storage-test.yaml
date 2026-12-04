@@ -33,6 +33,7 @@ services:
         condition: service_healthy
     volumes:
       - ./server/tests/storage:/tests:ro
+      - ./sample-data:/fixtures:ro
     command: ["python", "-m", "unittest", "discover", "-s", "/tests", "-v"]
     healthcheck:
       disable: true

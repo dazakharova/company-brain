@@ -19,6 +19,36 @@ git clone https://github.com/dazakharova/company-brain.git
 cd company-brain
 ```
 
+## Common development commands
+
+Run `make help` (or just `make`) from the repository root to see all shortcuts.
+The Makefile detects the OS: Windows recipes use built-in Windows PowerShell;
+macOS/Linux recipes use their normal shell. On Windows, install **GNU Make** and
+add it to PATH, then run `make` from PowerShell or Command Prompt. Microsoft's
+`nmake` uses a different format. No WSL, Bash, or Python helper script is required.
+The direct Docker/npm commands below remain available when Make is not installed.
+
+```sh
+make env              # First setup; preserves an existing .env
+make up               # Build/start the local API and database
+make db-migrate       # Apply pending schema migrations
+make import-preview   # Check sample files and preview changes
+make import           # Save the import
+make client-install   # First client setup
+make client           # Open the desktop app
+```
+
+Other useful targets: `make backend-install`, `make check`, `make backend-test`,
+`make client-integration`, `make logs`, `make status`, and `make down`.
+`make down` keeps the database volume. `make backend-test` cleans up its own
+disposable stack, including after a test failure.
+
+Use [the import guide](docs/data-import.md) for batch options and server settings.
+The same import targets support Docker and native Python; machine-specific
+defaults can go in the ignored `Makefile.local`.
+Database helpers are `make db-status`, `make db-check`, and `make db-history`.
+The existing `make db-init` name remains an alias for `make db-migrate`.
+
 ## Run the desktop client
 
 Install **Node.js 22 (22.13+) or Node.js 24+**, with npm. If you use nvm, run
@@ -92,6 +122,8 @@ to the host. The API is published on the host's loopback interface.
 | `API_PORT` | Host API port; defaults to `8000` |
 | `COMPANY_BRAIN_API_URL` | Electron API base URL; keep its local port in sync with `API_PORT` |
 | `CLIENT_TEST_API_PORT` | Disposable Electron integration-test API port; defaults to `18007` |
+| `COMPANY_BRAIN_IMPORT_DIR` | Host input directory mounted read-only at `/imports`; defaults to `./sample-data` |
+| `COMPANY_BRAIN_DOCUMENTS_DIR` | Host PDF root mounted read-only at `/documents`; defaults to `./sample-data` |
 | `DB_NAME` | Database created on first initialization |
 | `DB_USER` | Application account; must not be `root` |
 | `DB_PASSWORD` | Application account password |
@@ -130,7 +162,7 @@ docker compose exec api python -m app.migrate check
 docker compose exec api python -m app.seed
 ```
 
-Both commands can be repeated against an existing volume. Seeding inserts only
+These commands can be repeated against an existing volume. Seeding inserts only
 missing customer IDs and preserves existing records and local edits. It also
 applies pending migrations if needed. Seeding runs only when explicitly requested.
 Migrations create all five MVP tables and preserve matching existing tables/data.
@@ -141,6 +173,26 @@ See [Customer storage](docs/customer-storage.md) for the agreed fields, Python
 storage interface, and isolated MariaDB integration tests.
 See [Customer API](docs/customer-api.md) for the listing/search HTTP contract,
 request examples, and API tests against the isolated MariaDB database.
+
+## Import CSV, JSON, agreements and guides
+
+Run the admin importer explicitly after schema setup. Preview the changes first,
+then run without `--dry-run` to save them:
+
+```sh
+docker compose exec api python -m app.import_data /imports --dry-run
+docker compose exec api python -m app.import_data /imports
+```
+
+Compose makes the supplied sample files available at `/imports` and the PDF root
+at `/documents`, both read-only. The importer validates all selected inputs,
+inserts new records, updates changed records and skips identical records in one
+transaction. Existing records missing from a batch are retained and reported.
+Client uploads are outside the scope of this feature.
+
+See [Data import](docs/data-import.md) for supported formats, partial imports,
+new local export directories, PDF storage, test commands, and step-by-step
+instructions for moving this workflow to the Proxmox API container after #24.
 
 ## Verify the environment
 
