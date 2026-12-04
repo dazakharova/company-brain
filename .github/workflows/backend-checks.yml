@@ -84,6 +84,13 @@ jobs:
           cache-dependency-path: server/requirements.txt
       - name: Install backend dependencies
         run: python -m pip install -r server/requirements.txt
+      - name: Provision limited migration test account
+        env:
+          MARIADB_CONTAINER: ${{ job.services.mariadb.id }}
+        run: |
+          docker exec -i "$MARIADB_CONTAINER" sh -c \
+            'exec mariadb --user=root --password="$MARIADB_ROOT_PASSWORD" --database="$MARIADB_DATABASE"' \
+            < server/tests/storage/migration-user.sql
       - name: Run customer API and storage integration tests
         env:
           DB_PORT: ${{ job.services.mariadb.ports['3306'] }}
