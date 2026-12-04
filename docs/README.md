@@ -9,7 +9,7 @@
 
 ## Development guides
 
-- [Python linting and formatting](linting.md): Ruff installation, direct lint and
+- [Python linting and formatting](backend-linting.md): Ruff installation, direct lint and
   format commands, and violation-fixing guidance.
 - [Customer listing and search API](customer-api.md): HTTP contract, examples,
   error responses, and automated API tests.
