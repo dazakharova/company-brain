@@ -15,7 +15,9 @@ WorkingDirectory=/opt/company-brain/server
 EnvironmentFile=/etc/company-brain/api.env
 Environment=PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 # Internal IP only: port 80 and the public web port are not used by the API.
-ExecStart=/opt/company-brain/venv/bin/python -m uvicorn app.main:app --host 10.0.3.102 --port 8000
+# Trust X-Forwarded-* headers from the reverse proxy (10.0.3.101) only, so logs show
+# the client address and generated URLs use https://vamk.net:33001.
+ExecStart=/opt/company-brain/venv/bin/python -m uvicorn app.main:app --host 10.0.3.102 --port 8000 --forwarded-allow-ips 10.0.3.101
 Restart=on-failure
 RestartSec=5
 

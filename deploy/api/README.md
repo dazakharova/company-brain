@@ -22,6 +22,8 @@ Setup of the API container for issue #24. The full deployment guide follows in #
 
 Each container has a public web port (`vamk.net:330xx`) that forwards to its port 80. On the API container nothing listens on port 80: Apache is disabled. uvicorn binds to the internal IP `10.0.3.102` only, so the API is reachable from the other containers but not from the internet and not on `127.0.0.1`. The reverse proxy on `10.0.3.101` (#25) is the public entry point.
 
+uvicorn trusts the `X-Forwarded-For` and `X-Forwarded-Proto` headers only from the proxy (`--forwarded-allow-ips 10.0.3.101`). Without this it trusts only `127.0.0.1`: logs would show the proxy instead of the client, and URLs the API builds (for example FastAPI's trailing-slash redirect) would start with `http://`. Do not use `*`: anyone reaching port 8000 directly could then fake their address.
+
 ## Setup steps (as root on the API LXC)
 
 ```bash
