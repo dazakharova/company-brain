@@ -14,10 +14,10 @@ from urllib.request import urlopen
 import pymysql
 import uvicorn
 from app.customers import Customer, create_customer, list_customers
-from app.database import connect_database
 from app.init_db import initialise_schema
 from app.main import app
 from app.seed import DEVELOPMENT_CUSTOMERS, seed_customers
+from database_test_support import drop_database_tables
 
 
 class CustomerAPITests(unittest.TestCase):
@@ -47,8 +47,7 @@ class CustomerAPITests(unittest.TestCase):
         cls.listener.close()
 
     def setUp(self):
-        with connect_database() as connection, connection.cursor() as cursor:
-            cursor.execute("DROP TABLE IF EXISTS customers")
+        drop_database_tables()
         initialise_schema()
 
     def get(self, query=None, *, path="/customers"):
@@ -160,8 +159,7 @@ class CustomerAPITests(unittest.TestCase):
         self.assertEqual(self.get(), (200, []))
 
     def test_query_failure_returns_503_and_recovers(self):
-        with connect_database() as connection, connection.cursor() as cursor:
-            cursor.execute("DROP TABLE customers")
+        drop_database_tables()
         self.assertEqual(self.get(), (503, {"detail": "Database unavailable"}))
         initialise_schema()
         self.assertEqual(self.get(), (200, []))
