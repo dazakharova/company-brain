@@ -126,5 +126,6 @@ Verified on 2026-12-04:
 Known limits:
 
 - `/docs` (Swagger UI) and `/openapi.json` are public through the proxy, because Nginx forwards every path.
-- uvicorn trusts `X-Forwarded-*` headers only from `127.0.0.1` by default. Behind the proxy it therefore logs `10.0.3.101` as the client and builds `http://` URLs. Visible in FastAPI's trailing-slash redirect: `/customers/` answers `307` to `http://vamk.net:33001/customers`. The client calls `/customers` and is not affected.
+- The API has no authentication. Anyone who reaches `https://vamk.net:33001` can read the customer data. To be addressed with #26.
+- Forwarded headers: Nginx sends `X-Forwarded-For` and `X-Forwarded-Proto`. The API service trusts them from `10.0.3.101` only (`--forwarded-allow-ips`, PR #41), so its logs show the client address and FastAPI's trailing-slash redirect points to `https://vamk.net:33001/…`. Verified on 2026-12-04; a request with a fake `X-Forwarded-For` sent directly from another container keeps its own address.
 - No firewall rules; firewall changes in the school environment need the teacher's approval.
