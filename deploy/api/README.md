@@ -65,7 +65,8 @@ run_as_api() {
     -E PYTHONDONTWRITEBYTECODE=1 \
     /opt/company-brain/venv/bin/python -m "$@"
 }
-run_as_api app.init_db
+run_as_api app.migrate upgrade
+run_as_api app.migrate check     # prints the head revision
 run_as_api app.seed
 
 # 6. Service
@@ -81,19 +82,42 @@ systemctl enable --now company-brain-api
 
 ## Update
 
-After a reviewed change is merged to `main`:
+After a reviewed change is merged to `main`, as root on the API LXC. Define the `run_as_api` helper from step 5 first if this is a new shell.
 
 ```bash
+# 1. Back up the database, as the service user with the service's environment
+install -d -m 700 /root/backups
+(umask 077
+ systemd-run --quiet --wait --pipe --collect \
+   --uid=companybrain --gid=companybrain \
+   -p EnvironmentFile=/etc/company-brain/api.env \
+   /bin/sh -c 'MYSQL_PWD="$DB_PASSWORD" exec mariadb-dump -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USER" --single-transaction --no-tablespaces "$DB_NAME"' \
+   > "/root/backups/company_brain-$(date +%F-%H%M).sql")
+ls -l /root/backups/
+
+# 2. Code and dependencies
 git -C /opt/company-brain pull --ff-only
 git -C /opt/company-brain log -1 --oneline
 /opt/company-brain/venv/bin/pip install --no-cache-dir -r /opt/company-brain/server/requirements.txt
-run_as_api app.init_db        # see the note on migrations below
+
+# 3. Schema migrations
+run_as_api app.migrate upgrade
+run_as_api app.migrate check     # prints the head revision, fails if migrations are pending
+
+# 4. Unit file (it may have changed) and restart
+cp /opt/company-brain/deploy/api/company-brain-api.service /etc/systemd/system/
+systemd-analyze verify /etc/systemd/system/company-brain-api.service
+systemctl daemon-reload
 systemctl restart company-brain-api
 ```
 
 Then run the checks under [Verification](#verification).
 
-Schema changes: once the versioned migrations from #18 are on `main`, replace `app.init_db` with `app.migrate upgrade` and `app.migrate check` as described in [docs/database-migrations.md](../../docs/database-migrations.md) (section "Server deployment", including the database backup before upgrading). Use the `run_as_api` helper from step 5 for both commands so they get the service's database variables.
+Notes on the steps:
+
+- Backup: the single quotes keep `$DB_PASSWORD` out of the admin shell; it is expanded only inside the one-off unit, and `MYSQL_PWD` keeps it off the command line. The application account has no `LOCK TABLES` or `PROCESS` privilege, so the dump uses `--single-transaction` (consistent InnoDB snapshot without locks) and `--no-tablespaces`. The client prints a warning that `--ssl-verify-server-cert` is disabled; that is the open API-to-database TLS question below, the dump still completes. The dump starts each table with `DROP TABLE IF EXISTS`, and the application account has no `DROP` privilege: a restore goes through the database LXC as MariaDB root (`mariadb -u root -p company_brain < file`). A restore has not been tested yet.
+- Migrations: details in [docs/database-migrations.md](../../docs/database-migrations.md) (section "Server deployment"). `upgrade` prints "Database migrations are up to date." also when it has just applied revisions; `check` shows the revision the database is on.
+- Unit file: `systemctl daemon-reload` is needed after copying, otherwise `restart` keeps using the old unit. If the file did not change, copying it is harmless.
 
 ## Verification
 
@@ -116,5 +140,7 @@ Verified on 2026-12-04 (commit `8756a62`):
 - `vamk.net:8000` and `vamk.net:33002` refuse connections from outside.
 - All hardening options in the unit work in this LXC; `systemd-analyze security` rates the unit 3.3 ("OK").
 - The service uses about 32 MiB of RAM.
+
+Update verified on 2026-12-05 (`8756a62` to `1b31736`, the versioned migrations from #18): backup with the steps above (2.5 KB, `customers` with the 3 development rows), `pip` added alembic 1.20.1 and SQLAlchemy 2.1.9, `app.migrate upgrade` adopted the existing `customers` table and created the MVP tables, `app.migrate check` reports `0002_mvp_tables`. After the restart `/health`, `/health/db` and `/customers?query=quay` return 200 on `10.0.3.102:8000` and through the proxy. The unit file did not change in that update; the copy and `daemon-reload` step was added afterwards.
 
 Open: PyMySQL connects to MariaDB without TLS. The traffic stays on the internal network `10.0.3.0/24`. Whether to enable TLS between API and database is not decided yet.
