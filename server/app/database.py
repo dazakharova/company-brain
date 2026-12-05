@@ -9,7 +9,9 @@ class DatabaseUnavailable(Exception):
     """The configured application connection could not complete a query."""
 
 
-def connect_database(*, autocommit: bool = True) -> pymysql.Connection:
+def connect_database(
+    *, autocommit: bool = True, read_timeout: int = 2, write_timeout: int = 2
+) -> pymysql.Connection:
     """Connect using the application account; callers must close the connection."""
     return pymysql.connect(
         host=os.environ.get("DB_HOST", "db"),
@@ -19,8 +21,8 @@ def connect_database(*, autocommit: bool = True) -> pymysql.Connection:
         database=os.environ["DB_NAME"],
         charset="utf8mb4",
         connect_timeout=2,
-        read_timeout=2,
-        write_timeout=2,
+        read_timeout=read_timeout,
+        write_timeout=write_timeout,
         autocommit=autocommit,
     )
 

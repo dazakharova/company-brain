@@ -2,17 +2,21 @@
 
 This design covers the five core areas in the project requirements: customers, laptops, support tickets, PDF support agreements, and Markdown support guides. It uses the MariaDB database already configured in the project.
 
-**Implementation status:** only `customers` is currently defined in `server/app/schema.sql`. Its definition below matches the existing code and `docs/images/customer-schema.png`. The other four tables, their types, and their constraints are proposed for the MVP. This document does not apply database changes.
+**Implementation status:** all five tables are defined in versioned migrations:
+`0001_customers` and `0002_mvp_tables`. The customer definition still matches
+`docs/images/customer-schema.png`. See [Database migrations](database-migrations.md)
+to apply the schema locally or on the server. APIs/screens for the other datasets
+and data importing are separate work; this task creates their storage structure.
 
 ## Table overview
 
 | Table | Purpose | Status |
 | --- | --- | --- |
 | `customers` | Customer organisations and their support contact details | Implemented |
-| `laptops` | Customer laptop registry | Proposed |
-| `support_tickets` | Customer support history, optionally linked to a laptop | Proposed |
-| `support_agreements` | Customer agreement metadata and links to PDF files | Proposed |
-| `support_guides` | Markdown guide revisions, including publication status and effective dates | Proposed |
+| `laptops` | Customer laptop registry | Implemented |
+| `support_tickets` | Customer support history, optionally linked to a laptop | Implemented |
+| `support_agreements` | Customer agreement metadata and links to PDF files | Implemented |
+| `support_guides` | Markdown guide revisions, including publication status and effective dates | Implemented |
 
 ## Entity relationship diagram
 
@@ -109,7 +113,7 @@ One row per customer laptop. Fields map directly to `sample-data/data/laptops.cs
 | | `site` | `VARCHAR(255)` | `NOT NULL` | Laptop location, e.g. `Central Office` |
 | | `status` | `VARCHAR(32)` | `NOT NULL`; allowed values below | `active`, `in_repair`, or `retired` |
 
-Add `UNIQUE (customer_id, device_id)` as the target for the ticket foreign key described below. The primary key already makes `device_id` globally unique; this additional key allows a ticket's laptop and customer to be checked together.
+The schema includes `UNIQUE (customer_id, device_id)` as the target for the ticket foreign key described below. The primary key already makes `device_id` globally unique; this additional key allows a ticket's laptop and customer to be checked together.
 
 Keep the laptop's `site` separately from the customer's `site`: a laptop can be located at another office. Serial number uniqueness is not required by the supplied specification, so this design does not add that constraint.
 
@@ -161,7 +165,9 @@ Keep agreement terms in the PDF for the MVP. A `support_plan` label alone does n
 
 ### support_guides
 
-One row per guide revision imported from the Markdown files. The proposed running application maintains Markdown content in MariaDB; the supplied `.md` files remain import fixtures. This chooses the single maintenance location required by the specification.
+One row per guide revision imported from the Markdown files. The storage design
+keeps Markdown content in MariaDB; the supplied `.md` files remain input fixtures.
+The importer and future guide editor should use this single maintenance location.
 
 | Key | Column | MariaDB type | Constraints | Meaning / example |
 | --- | --- | --- | --- | --- |
@@ -199,9 +205,12 @@ Retain `source_path` to resolve relative links in Markdown. For example, `after-
 
 Use InnoDB and `utf8mb4`, matching the existing customer table. New identifiers and their foreign-key columns should use `utf8mb4_bin`, matching `customers.customer_id`; use the same case-sensitive collation for `version` and `source_path`. Other text can use the existing `utf8mb4_unicode_ci` default.
 
-Use `ON DELETE RESTRICT` and `ON UPDATE RESTRICT` for the proposed foreign keys. Stable IDs and restrictive deletes protect linked records and ticket history. Laptop ownership transfers are outside this MVP: changing a linked laptop's customer would require an explicit design for preserving historical ownership.
+The foreign keys use `ON DELETE RESTRICT` and `ON UPDATE RESTRICT`. Stable IDs
+and restrictive deletes protect linked records and ticket history. Laptop
+ownership transfers are outside this MVP: changing a linked laptop's customer
+would require an explicit design for preserving historical ownership.
 
-### Proposed database checks
+### Database checks
 
 | Table | Check |
 | --- | --- |
@@ -215,9 +224,9 @@ Use `ON DELETE RESTRICT` and `ON UPDATE RESTRICT` for the proposed foreign keys.
 
 These status lists cover the supplied samples. Agree additional states and update validation before introducing them. Application validation should also reject blank required strings and enforce column length limits. Missing device IDs and resolutions must be SQL `NULL`, not empty strings or the text `"null"`.
 
-### Proposed indexes
+### Indexes
 
-Primary keys and the guide source-path unique key are listed in the column definitions. Add the following indexes for relationships and common lookups:
+Primary keys and the guide source-path unique key are listed in the column definitions. The migration includes the following indexes for relationships and common lookups:
 
 | Table | Index columns | Purpose |
 | --- | --- | --- |

@@ -12,6 +12,8 @@ RUN groupadd --gid 10001 app \
     && useradd --uid 10001 --gid app --no-create-home app
 
 COPY app ./app
+COPY alembic.ini .
+COPY migrations ./migrations
 
 USER app
 

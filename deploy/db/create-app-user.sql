@@ -9,6 +9,7 @@ CREATE DATABASE IF NOT EXISTS company_brain
 CREATE USER IF NOT EXISTS 'company_brain_app'@'10.0.3.102'
     IDENTIFIED BY '__APP_PASSWORD__';
 
--- SELECT: read queries. INSERT and UPDATE: seed uses INSERT ... ON DUPLICATE KEY UPDATE.
--- CREATE: init_db runs CREATE TABLE IF NOT EXISTS. No DROP, DELETE or global rights.
+-- SELECT: read queries. INSERT/UPDATE: seeds and Alembic revision tracking.
+-- CREATE: initial versioned migrations (including inline indexes).
+-- Later DDL migrations need separately reviewed privileges. No DROP, DELETE or global rights.
 GRANT SELECT, INSERT, UPDATE, CREATE ON company_brain.* TO 'company_brain_app'@'10.0.3.102';

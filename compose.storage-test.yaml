@@ -11,6 +11,8 @@ services:
       MARIADB_ROOT_PASSWORD: storage-test-root-password
     tmpfs:
       - /var/lib/mysql
+    volumes:
+      - ./server/tests/storage/migration-user.sql:/docker-entrypoint-initdb.d/migration-user.sql:ro
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 2s

@@ -9,7 +9,7 @@ CSV importing is separate work.
 
 ## Structure
 
-`server/app/schema.sql` defines the `customers` InnoDB table. Its four required
+Migration `0001_customers` defines the `customers` InnoDB table. Its four required
 fields match the agreed sample data and client customer model:
 
 | Field | SQL type | Meaning |
@@ -30,7 +30,7 @@ Follow the repository README to create `.env` and start the services. Then run
 these commands from the repository root:
 
 ```sh
-docker compose exec api python -m app.init_db
+docker compose exec api python -m app.migrate upgrade
 docker compose exec api python -m app.seed
 ```
 
@@ -38,10 +38,10 @@ Rebuild first with `docker compose up --build --wait --wait-timeout 180` after
 pulling backend changes. These commands also work with an existing database
 volume; no volume reset is required.
 
-Schema setup uses `CREATE TABLE IF NOT EXISTS` and can be repeated. It creates
-an empty customer table and never drops or clears records. This initial schema
-does not alter an existing table definition; future schema changes will need
-explicit migrations rather than editing this file alone.
+Schema setup runs [versioned migrations](database-migrations.md) and can be repeated.
+The initial revisions create missing MVP tables or adopt matching existing ones
+without clearing records. Incompatible legacy definitions are rejected; future
+schema changes belong in new revisions. `app.init_db` remains a compatibility alias.
 
 Seeding also initialises the schema if it is missing. The three explicit Python
 fixtures in `server/app/seed.py` match the fictional sample customers:
@@ -76,12 +76,14 @@ so using the API container is the simplest local workflow.
 ```python
 from app.customers import Customer, create_customer, get_customer, list_customers
 
-create_customer(Customer(
-    customer_id="CUST-004",
-    organisation_name="Example Organisation",
-    support_email="support@example.test",
-    site="Main Office",
-))
+create_customer(
+    Customer(
+        customer_id="CUST-004",
+        organisation_name="Example Organisation",
+        support_email="support@example.test",
+        site="Main Office",
+    )
+)
 customer = get_customer("CUST-004")
 customers = list_customers()
 matches = list_customers(query="west quay")
@@ -120,7 +122,7 @@ round trips, Unicode and parameterised queries, duplicate IDs, repeatable schema
 and CLI commands, seed preservation, concurrent seeds, and transaction rollback.
 The same command runs [customer HTTP API tests](customer-api.md#automated-tests)
 for listing, search, empty results, failure handling, and the OpenAPI contract.
-Tests recreate the test customer table between cases and refuse database names
+Tests recreate the test MVP tables and migration history between cases and refuse database names
 that do not end in `_test`. Run them through this isolated configuration.
 
 The existing host smoke tests remain separate:

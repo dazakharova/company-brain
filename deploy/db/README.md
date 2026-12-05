@@ -22,10 +22,15 @@ The application account gets only what the backend code uses today:
 | Privilege | Needed by |
 |---|---|
 | `SELECT` | customer list, search and detail queries |
-| `INSERT`, `UPDATE` | `app.seed` (`INSERT … ON DUPLICATE KEY UPDATE` needs both) |
-| `CREATE` | `app.init_db` (`CREATE TABLE IF NOT EXISTS`, incl. inline keys and indexes) |
+| `INSERT`, `UPDATE` | `app.seed` and Alembic migration history |
+| `CREATE` | Initial migrations create MVP tables and version tracking, with inline indexes |
 
 No `DROP`, `DELETE`, `ALTER` or global privileges. If a later issue needs one of them (for example `ALTER` for a schema change on an existing table), grant it in that issue.
+
+See [Database migrations](../../docs/database-migrations.md) for versioned upgrades
+from the API LXC. The initial customer/MVP revisions need no extra grants and can
+adopt matching existing tables without clearing data. Later DDL revisions must
+have their required migration privileges reviewed separately.
 
 The account is bound to the host `10.0.3.102`. A login from any other container fails with error 1130 (`Host … is not allowed to connect`). There is no firewall rule on port 3306; firewall changes in the school environment need the teacher's approval.
 

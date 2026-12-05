@@ -9,11 +9,13 @@
 
 ## Development guides
 
-- [Python linting and formatting](linting.md): Ruff installation, direct lint and
+- [Python linting and formatting](backend-linting.md): Ruff installation, direct lint and
   format commands, and violation-fixing guidance.
 - [Customer listing and search API](customer-api.md): HTTP contract, examples,
   error responses, and automated API tests.
 - [Customer storage and development data](customer-storage.md): schema setup,
   repeatable seeding, storage usage, and isolated integration tests.
-- [MVP database schema](mvp-database-schema.md): proposed tables, relationship
+- [Database migrations](database-migrations.md): versioned upgrades, existing
+  database adoption, tests, and local/server administration.
+- [MVP database schema](mvp-database-schema.md): implemented tables, relationship
   diagram, column definitions, and integrity rules for the complete MVP.
