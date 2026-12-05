@@ -1,0 +1,43 @@
+# Company Brain FastAPI backend on the API LXC (10.0.3.102).
+# Install: cp company-brain-api.service /etc/systemd/system/
+#          systemctl daemon-reload && systemctl enable --now company-brain-api
+[Unit]
+Description=Company Brain API (FastAPI, uvicorn)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=exec
+User=companybrain
+Group=companybrain
+WorkingDirectory=/opt/company-brain/server
+# Read by systemd as root before switching to companybrain; the file stays root 600.
+EnvironmentFile=/etc/company-brain/api.env
+Environment=PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+# Internal IP only: port 80 and the public web port are not used by the API.
+# Trust X-Forwarded-* headers from the reverse proxy (10.0.3.101) only, so logs show
+# the client address and generated URLs use https://vamk.net:33001.
+ExecStart=/opt/company-brain/venv/bin/python -m uvicorn app.main:app --host 10.0.3.102 --port 8000 --forwarded-allow-ips 10.0.3.101
+Restart=on-failure
+RestartSec=5
+
+# Hardening
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

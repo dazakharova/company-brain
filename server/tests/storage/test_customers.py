@@ -14,9 +14,9 @@ from app.customers import (
     insert_missing_customers,
     list_customers,
 )
-from app.database import connect_database
 from app.init_db import initialise_schema
 from app.seed import DEVELOPMENT_CUSTOMERS, seed_customers
+from database_test_support import drop_database_tables
 from pydantic import ValidationError
 
 
@@ -28,8 +28,7 @@ class CustomerStorageTests(unittest.TestCase):
             raise RuntimeError("Storage tests require a disposable DB_NAME ending in _test")
 
     def setUp(self):
-        with connect_database() as connection, connection.cursor() as cursor:
-            cursor.execute("DROP TABLE IF EXISTS customers")
+        drop_database_tables()
         initialise_schema()
 
     def test_round_trip_persists_all_fields_across_connections(self):
@@ -90,8 +89,7 @@ class CustomerStorageTests(unittest.TestCase):
         self.assertEqual(len(list_customers()), 4)
 
     def test_seed_commands_work_on_an_empty_database(self):
-        with connect_database() as connection, connection.cursor() as cursor:
-            cursor.execute("DROP TABLE customers")
+        drop_database_tables()
         for module in ("app.init_db", "app.init_db", "app.seed", "app.seed"):
             result = subprocess.run(
                 [sys.executable, "-m", module],
@@ -104,8 +102,7 @@ class CustomerStorageTests(unittest.TestCase):
         self.assertEqual(list_customers(), list(DEVELOPMENT_CUSTOMERS))
 
     def test_seed_initialises_missing_schema(self):
-        with connect_database() as connection, connection.cursor() as cursor:
-            cursor.execute("DROP TABLE customers")
+        drop_database_tables()
         self.assertEqual(seed_customers(), 3)
         self.assertEqual(list_customers(), list(DEVELOPMENT_CUSTOMERS))
 

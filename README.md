@@ -119,19 +119,24 @@ database check runs in FastAPI's thread pool. Compose uses this endpoint for API
 health, while `/health` continues to report whether the API process is responding.
 Swagger UI uses CDN-hosted JavaScript and CSS and needs browser internet access.
 
-## Initialise customer storage and development data
+## Apply database migrations and development data
 
-With the services running, create the customer table and optionally load the
+With the services running, apply the versioned schema migrations and optionally load the
 three fictional development customers:
 
 ```sh
-docker compose exec api python -m app.init_db
+docker compose exec api python -m app.migrate upgrade
+docker compose exec api python -m app.migrate check
 docker compose exec api python -m app.seed
 ```
 
 Both commands can be repeated against an existing volume. Seeding inserts only
 missing customer IDs and preserves existing records and local edits. It also
-creates the table if needed. Seeding runs only when explicitly requested.
+applies pending migrations if needed. Seeding runs only when explicitly requested.
+Migrations create all five MVP tables and preserve matching existing tables/data.
+The old `app.init_db` command remains a compatibility alias. See
+[Database migrations](docs/database-migrations.md) for existing-database adoption,
+revision history, tests, and deployment on the API server.
 See [Customer storage](docs/customer-storage.md) for the agreed fields, Python
 storage interface, and isolated MariaDB integration tests.
 See [Customer API](docs/customer-api.md) for the listing/search HTTP contract,

@@ -1,21 +1,17 @@
-"""Repeatable schema setup: python -m app.init_db."""
+"""Compatibility entry point; schema changes are applied through Alembic."""
 
-from importlib.resources import files
-
-from app.database import connect_database
+from app.migrate import main as migration_main
+from app.migrate import upgrade_database
 
 
 def initialise_schema() -> None:
-    """Create missing tables without dropping or changing existing records."""
-    schema = files("app").joinpath("schema.sql").read_text(encoding="utf-8")
-    with connect_database() as connection, connection.cursor() as cursor:
-        cursor.execute(schema)
+    """Apply pending migrations, preserving existing customer/seed callers."""
+    upgrade_database()
 
 
-def main() -> None:
-    initialise_schema()
-    print("Customer database structure is ready.")
+def main() -> int:
+    return migration_main(["upgrade"])
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
