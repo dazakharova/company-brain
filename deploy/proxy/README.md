@@ -73,7 +73,13 @@ Nginx reads the key as root in its master process before the workers switch to `
 
 ### New certificate
 
-After step 3 (for example when the certificate expires), copy the new public certificate into the repository so clients can trust it, and update the fingerprint below:
+After step 3 (for example when the certificate expires), load the new certificate on the proxy. Nginx reads the certificate and key only at start and reload, so until then it keeps serving the old one:
+
+```bash
+nginx -t && systemctl reload nginx
+```
+
+Then copy the new public certificate into the repository so clients can trust it, and update the fingerprint below:
 
 ```bash
 scp <proxy>:/etc/nginx/tls/company-brain.crt deploy/proxy/company-brain.crt
