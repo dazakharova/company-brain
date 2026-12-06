@@ -45,13 +45,16 @@ in `test-results/customers/` (ignored by Git).
 
 ## GitHub Actions
 
-The [client workflow](../.github/workflows/client-checks.yml) runs only for pull
-requests targeting `main` that change `client/**`, including updates to those PRs.
-Server-only PRs and direct pushes to `main` do not trigger it.
+The [client workflow](../.github/workflows/client-checks.yml) runs for pull
+requests targeting `main` and pushes to `main` that change `client/**`,
+`compose.client-test.yaml`, or the client workflow itself. Updates to those PRs
+also trigger it. Server-only changes do not trigger it.
 
 It runs lint, JavaScript tests, and unattended Electron UI checks as separate jobs
-on Ubuntu, using Node.js from `.nvmrc` and `npm ci`. Electron uses Xvfb with
-`--no-sandbox` for CI testing. View results and failure logs in the PR's **Checks** tab.
+on Ubuntu, using Node.js from `.nvmrc` and `npm ci`. The UI job uses
+`test:integration` to start and seed a disposable FastAPI/MariaDB stack and remove
+it afterward. Electron uses Xvfb with `--no-sandbox` for CI testing. View results
+and failure logs in the PR's **Checks** tab or the repository's **Actions** tab.
 
 ## Client structure
 
