@@ -38,7 +38,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.action == "upgrade":
             upgrade_database()
-            print("Database migrations are up to date.")
+            print("Database is at the latest revision.")
         elif args.action == "history":
             command.history(migration_config())
         else:

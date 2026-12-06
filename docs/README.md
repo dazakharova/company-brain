@@ -17,5 +17,7 @@
   repeatable seeding, storage usage, and isolated integration tests.
 - [Database migrations](database-migrations.md): versioned upgrades, existing
   database adoption, tests, and local/server administration.
+- [Data import](data-import.md): CSV/JSON/Markdown imports, PDF storage,
+  dry-run previews, and local/server usage.
 - [MVP database schema](mvp-database-schema.md): implemented tables, relationship
   diagram, column definitions, and integrity rules for the complete MVP.

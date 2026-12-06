@@ -5,11 +5,13 @@ on:
     branches: [main]
     paths:
       - 'server/**'
+      - 'sample-data/**'
       - '.github/workflows/backend-checks.yml'
   push:
     branches: [main]
     paths:
       - 'server/**'
+      - 'sample-data/**'
       - '.github/workflows/backend-checks.yml'
 
 permissions:
