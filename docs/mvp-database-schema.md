@@ -6,8 +6,9 @@ This design covers the five core areas in the project requirements: customers, l
 `0001_customers` and `0002_mvp_tables`. The customer definition still matches
 `docs/images/customer-schema.png`. See [Database migrations](database-migrations.md)
 to apply the schema locally or on the server. The [admin importer](data-import.md)
-loads all five datasets. Only the customer listing/search API and screen are
-currently implemented; the other APIs/screens remain separate work.
+loads all five datasets. The customer listing/search API and screen and the
+[laptop listing/search/details API](laptop-api.md) are implemented. The laptop
+screen and the other APIs/screens remain separate work.
 
 ## Table overview
 

@@ -8,6 +8,7 @@ from typing import Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.customers import Customer
+from app.laptops import Laptop
 
 
 class ImportModel(BaseModel):
@@ -36,15 +37,8 @@ class CustomerRecord(ImportModel, Customer):
         return value
 
 
-class LaptopRecord(ImportModel):
-    device_id: str = Field(min_length=1, max_length=64)
-    customer_id: str = Field(min_length=1, max_length=64)
-    manufacturer: str = Field(min_length=1, max_length=100)
-    model: str = Field(min_length=1, max_length=255)
-    serial_number: str = Field(min_length=1, max_length=255)
-    operating_system: str = Field(min_length=1, max_length=255)
-    site: str = Field(min_length=1, max_length=255)
-    status: Literal["active", "in_repair", "retired"]
+class LaptopRecord(ImportModel, Laptop):
+    """Laptop fields with the stricter string validation required for imports."""
 
 
 def parse_date(value):
