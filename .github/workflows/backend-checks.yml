@@ -93,7 +93,7 @@ jobs:
           docker exec -i "$MARIADB_CONTAINER" sh -c \
             'exec mariadb --user=root --password="$MARIADB_ROOT_PASSWORD" --database="$MARIADB_DATABASE"' \
             < server/tests/storage/migration-user.sql
-      - name: Run customer API and storage integration tests
+      - name: Run customer/laptop API and storage integration tests
         env:
           DB_PORT: ${{ job.services.mariadb.ports['3306'] }}
         run: python -m unittest discover -s server/tests/storage -v

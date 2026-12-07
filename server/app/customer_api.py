@@ -4,15 +4,11 @@ from typing import Annotated
 
 import pymysql
 from fastapi import APIRouter, HTTPException, Query
-from pydantic import BaseModel
 
+from app.api_models import ErrorResponse
 from app.customers import Customer, list_customers
 
 router = APIRouter(tags=["Customers"])
-
-
-class ErrorResponse(BaseModel):
-    detail: str
 
 
 @router.get(
