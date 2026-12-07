@@ -1,11 +1,13 @@
 const { BrowserWindow } = require('electron');
 const path = require('node:path');
 const { createCustomersClient, registerCustomersIPC } = require('./customers.cjs');
+const { createLaptopsClient, registerLaptopsIPC } = require('./laptops.cjs');
 const { loadClientEnvironment } = require('./environment.cjs');
 
 async function createWindow({ show = true } = {}) {
   loadClientEnvironment();
   const client = createCustomersClient();
+  const laptopClient = createLaptopsClient();
   const window = new BrowserWindow({
     title: 'Company Brain',
     width: 1120,
@@ -29,6 +31,7 @@ async function createWindow({ show = true } = {}) {
     window.once('ready-to-show', () => window.show());
   }
   registerCustomersIPC(window.webContents, client);
+  registerLaptopsIPC(window.webContents, laptopClient);
 
   await window.loadFile(path.join(__dirname, '../renderer/index.html'));
 

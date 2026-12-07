@@ -1,9 +1,10 @@
 /**
  * @param {HTMLElement} container
- * @param {{customerService: import('../services/customers.js').CustomersService}} options
+ * @param {{customerService: import('../services/customers.js').CustomersService,
+ *   initialQuery?: string, onQueryChange?: (query: string) => void}} options
  * @returns {() => void} Cleanup for a future screen/navigation change.
  */
-export function renderCustomersScreen(container, { customerService }) {
+export function renderCustomersScreen(container, { customerService, initialQuery = '', onQueryChange = () => {} }) {
   // Only static markup goes into templates. Customer and search text is always
   // assigned with textContent, including when a real service supplies the data.
   container.innerHTML = `
@@ -42,6 +43,7 @@ export function renderCustomersScreen(container, { customerService }) {
 
   const form = container.querySelector('form');
   const input = container.querySelector('#customer-search');
+  input.value = initialQuery;
   const clearButton = container.querySelector('#clear-search');
   const status = container.querySelector('#results-status');
   const results = container.querySelector('#customer-results');
@@ -82,6 +84,7 @@ export function renderCustomersScreen(container, { customerService }) {
     requestController = new AbortController();
     const id = ++requestId;
     const query = input.value.trim();
+    onQueryChange(input.value);
     showLoading();
 
     try {
@@ -142,6 +145,7 @@ export function renderCustomersScreen(container, { customerService }) {
     loadCustomers();
   }, listenerOptions);
   input.addEventListener('input', () => {
+    onQueryChange(input.value);
     clearTimeout(searchTimer);
     requestId += 1;
     requestController?.abort();

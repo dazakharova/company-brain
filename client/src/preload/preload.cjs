@@ -7,4 +7,8 @@ contextBridge.exposeInMainWorld('desktop', {
     list: (query, requestId) => ipcRenderer.invoke('customers:list', query, requestId),
     cancel: (requestId) => ipcRenderer.send('customers:cancel', requestId),
   },
+  laptops: {
+    list: (query, requestId) => ipcRenderer.invoke('laptops:list', query, requestId),
+    cancel: (requestId) => ipcRenderer.send('laptops:cancel', requestId),
+  },
 });
