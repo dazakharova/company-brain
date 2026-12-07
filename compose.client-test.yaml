@@ -20,6 +20,8 @@ services:
 
   api:
     build: ./server
+    volumes:
+      - ./sample-data:/imports:ro
     ports:
       - "127.0.0.1:${CLIENT_TEST_API_PORT:-18007}:8000"
     environment:
