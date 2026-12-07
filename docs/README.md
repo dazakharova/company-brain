@@ -13,6 +13,8 @@
   format commands, and violation-fixing guidance.
 - [Customer listing and search API](customer-api.md): HTTP contract, examples,
   error responses, and automated API tests.
+- [Laptop listing, search, and details API](laptop-api.md): device ID lookup,
+  customer references, error responses, and automated API tests.
 - [Customer storage and development data](customer-storage.md): schema setup,
   repeatable seeding, storage usage, and isolated integration tests.
 - [Database migrations](database-migrations.md): versioned upgrades, existing
