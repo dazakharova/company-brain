@@ -5,12 +5,20 @@ on:
     branches: [main]
     paths:
       - 'client/**'
+      - 'compose.client-test.yaml'
+      - '.github/workflows/client-checks.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'client/**'
+      - 'compose.client-test.yaml'
+      - '.github/workflows/client-checks.yml'
 
 permissions:
   contents: read
 
 concurrency:
-  group: client-checks-${{ github.event.pull_request.number }}
+  group: client-checks-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 defaults:
@@ -73,6 +81,6 @@ jobs:
             xvfb xauth libgtk-3-0t64 libnss3 libasound2t64 libgbm1
       - name: Install dependencies including Electron
         run: npm ci
-      - name: Run Electron UI checks in a virtual display
+      - name: Run Electron integration checks in a virtual display
         # Restrict --no-sandbox to this CI test process on the hosted runner.
-        run: xvfb-run --auto-servernum npm run test:ui -- --no-sandbox
+        run: xvfb-run --auto-servernum npm run test:integration -- --no-sandbox
