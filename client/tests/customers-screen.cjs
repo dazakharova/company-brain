@@ -8,12 +8,13 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { app } = require('electron');
 const { createWindow } = require('../src/main/window.cjs');
+const { checkLaptops } = require('./laptops-screen.cjs');
 
 app.setPath('userData', fs.mkdtempSync(path.join(os.tmpdir(), 'company-brain-customers-')));
 const timeout = setTimeout(() => {
-  console.error('Customers UI checks timed out.');
+  console.error('Client UI checks timed out.');
   app.exit(1);
-}, 120000);
+}, 240000);
 const compose = (...args) => execFileSync('docker', [
   'compose', '-f', 'compose.client-test.yaml', ...args,
 ], { cwd: path.join(__dirname, '../..'), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
@@ -48,7 +49,7 @@ app.whenReady().then(async () => {
   await check(`${rows}.length >= 3`, 'actual app loads records from FastAPI');
   await check("document.querySelector('nav[aria-label=\"Main navigation\"] [aria-current=page]').getAttribute('aria-label') === 'Customers'",
     'design shell marks Customers as the active navigation item');
-  await check("document.querySelectorAll('.rail button:disabled').length === 2",
+  await check("document.querySelectorAll('.rail button:disabled').length === 1",
     'navigation for screens without APIs stays disabled');
   await run("document.querySelector('.skip-link').click()");
   await check("document.activeElement === document.querySelector('#screen')", 'skip link focuses the main content');
@@ -132,6 +133,7 @@ app.whenReady().then(async () => {
         `${name} layout uses ${width < 960 ? 'accessible icon navigation' : 'visible navigation labels'}`);
     }
   }
+  await checkLaptops({ window, run, check, waitFor, compose });
   const raceChecks = await run(`(async () => {
     const { renderCustomersScreen } = await import('./screens/customers.js');
     const host = document.querySelector('#screen');

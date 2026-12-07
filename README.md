@@ -62,6 +62,12 @@ npm start
 
 The Electron window opens the Customers screen with customer records retrieved
 from FastAPI and MariaDB, including support email addresses and office/site details.
+Choose **Devices** to open the **Laptops** list and search by device ID. It displays
+device IDs, manufacturer/model, owning customer names, and readable status labels.
+Populate this list with `make db-migrate` and
+`make import ONLY="customers laptops"` from the repository root; `make seed`
+populates only customers. Both screens preserve searches when switching views
+and include loading, empty, and error/retry states.
 Start the API/database and initialise customer storage using the instructions below
 before launching the client. No AWS credentials are needed. The first install needs
 internet access to download npm packages and the Electron binary.
