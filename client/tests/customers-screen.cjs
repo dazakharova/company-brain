@@ -8,6 +8,7 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { app } = require('electron');
 const { createWindow } = require('../src/main/window.cjs');
+const checkCustomerDetails = require('./customer-details-screen.cjs');
 
 app.setPath('userData', fs.mkdtempSync(path.join(os.tmpdir(), 'company-brain-customers-')));
 const timeout = setTimeout(() => {
@@ -79,6 +80,8 @@ app.whenReady().then(async () => {
   await search('it@westquay.example');
   await check(`${rows}.length === 0`, 'support email is not searched');
 
+  await checkCustomerDetails({ window, run, check, waitFor, search, compose });
+
   if (process.env.CUSTOMERS_DISPOSABLE_TEST === '1') {
     await search('live-907');
     await check(`${rows}.length === 1 && ${rows}[0].textContent.includes('Östergård & <script>stored</script>') && !document.querySelector('script:not([src])')`,
@@ -97,6 +100,12 @@ app.whenReady().then(async () => {
     await check(`${rows}.length === 1 && ${rows}[0].textContent.includes('CUST-002')`, 'retry recovers the same search after API restart');
 
     compose('stop', 'db');
+    await run("location.hash = '#customers/CUST-002'");
+    await waitFor("document.querySelector('#record-results')?.getAttribute('aria-busy') === 'false'");
+    await check("!document.querySelector('#record-error').hidden && document.querySelector('#record-content').hidden",
+      'customer database failure (HTTP 503) is distinct from missing or laptop-free customers');
+    await run("location.hash = '#customers'");
+    await waitFor(settled);
     await search('cust-003');
     await check(`${rows}.length === 0 && !document.querySelector('#customer-error').hidden`, 'real database failure (HTTP 503) displays an error');
     compose('up', '--wait', '--wait-timeout', '90', 'db');
@@ -184,6 +193,45 @@ app.whenReady().then(async () => {
     resolveDisposed([]);
     await new Promise((resolve) => setTimeout(resolve, 20));
     check(disposedSignal.aborted && host.textContent === 'Another screen', 'cleanup cancels work without changing another screen');
+
+    const { renderCustomerScreen } = await import('./screens/customer.js');
+    const recordSettled = () => host.querySelector('#record-results').getAttribute('aria-busy') === 'false';
+    let finishRecord;
+    let rejectRecord;
+    let recordSignal;
+    const customerService = { get: ({ signal }) => {
+      recordSignal = signal;
+      return new Promise((resolve, reject) => { finishRecord = resolve; rejectRecord = reject; });
+    } };
+    dispose = renderCustomerScreen(host, { customerId: 'NEW', customerService });
+    check(!recordSettled() && host.querySelector('#record-message').textContent === 'Loading customer…'
+      && host.querySelector('#record-content').hidden, 'customer loading is visible before a delayed response');
+    rejectRecord(new Error('private network details'));
+    await waitFor(recordSettled);
+    check(!host.querySelector('#record-error').hidden && !host.querySelector('#record-retry').hidden
+      && !host.textContent.includes('private network details'), 'detail errors offer retry without leaking transport errors');
+    host.querySelector('#record-retry').click();
+    check(!recordSettled(), 'retry immediately returns to the loading state');
+    finishRecord({ customer_id: 'NEW', organisation_name: '<img src=x onerror=alert(1)>',
+      support_email: 'safe@example.test', site: 'New site', laptops: [] });
+    await waitFor(recordSettled);
+    check(!host.querySelector('#no-laptops').hidden && !host.querySelector('img')
+      && host.querySelector('h1').textContent.includes('<img'), 'retry renders a laptop-free customer safely');
+    dispose();
+
+    dispose = renderCustomerScreen(host, { customerId: 'OLD', customerService });
+    const finishOld = finishRecord;
+    const oldSignal = recordSignal;
+    dispose();
+    dispose = renderCustomerScreen(host, { customerId: 'NEW', customerService });
+    finishRecord(null);
+    await waitFor(recordSettled);
+    finishOld({ customer_id: 'OLD', organisation_name: 'Old customer', laptops: [] });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    check(oldSignal.aborted && host.querySelector('#record-message').textContent === 'Customer not found'
+      && host.querySelector('#record-content').hidden, 'late customer response cannot replace a different customer’s missing state');
+    dispose();
+
     return checks;
   })()`);
   for (const message of raceChecks) { console.log('PASS ' + message); }

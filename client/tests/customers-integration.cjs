@@ -10,6 +10,9 @@ let result = 1;
 try {
   compose('up', '--build', '--wait', '--wait-timeout', '180');
   compose('exec', '-T', 'api', 'python', '-m', 'app.seed');
+  compose('cp', path.join(root, 'sample-data'), 'api:/tmp/customer-ui-fixtures');
+  compose('exec', '-T', 'api', 'python', '-m', 'app.import_data', '/tmp/customer-ui-fixtures',
+    '--only', 'customers', 'laptops');
   compose('exec', '-T', 'api', 'python', '-c', [
     'from app.customers import Customer, create_customer',
     'create_customer(Customer(customer_id="LIVE-907", organisation_name="Östergård & <script>stored</script>", support_email="live@example.test", site="Database test office"))',
