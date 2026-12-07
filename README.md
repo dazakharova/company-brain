@@ -141,6 +141,7 @@ accounts separately before changing them in `.env`.
 | Database readiness: [http://localhost:8000/health/db](http://localhost:8000/health/db) | HTTP 200, `{"status":"ok","database":"ok"}` after a real `SELECT 1` through the application account |
 | Customer listing: [http://localhost:8000/customers](http://localhost:8000/customers) | HTTP 200, JSON array of stored customers; initialise customer storage first as described below |
 | Customer search: [http://localhost:8000/customers?query=West%20Quay](http://localhost:8000/customers?query=West%20Quay) | Optional `query` matches organisation names or customer IDs; no matches return `[]` |
+| Customer details: [http://localhost:8000/customers/CUST-002](http://localhost:8000/customers/CUST-002) | HTTP 200, four customer fields plus only its associated `laptops`; no laptops return `laptops: []`; exact case-sensitive lookup; unknown IDs return 404 |
 | Laptop listing/search: [http://localhost:8000/laptops](http://localhost:8000/laptops) | HTTP 200, stored laptop array; optional `query` matches a literal device ID substring, ignoring case; no matches return `[]` |
 | Laptop details: [http://localhost:8000/laptops/LT-1042](http://localhost:8000/laptops/LT-1042) | HTTP 200, eight laptop fields including `customer_id`; exact case-sensitive lookup; unknown IDs return 404 |
 | Swagger UI: [http://localhost:8000/docs](http://localhost:8000/docs) | Interactive API documentation |
@@ -173,8 +174,9 @@ The old `app.init_db` command remains a compatibility alias. See
 revision history, tests, and deployment on the API server.
 See [Customer storage](docs/customer-storage.md) for the agreed fields, Python
 storage interface, and isolated MariaDB integration tests.
-See [Customer API](docs/customer-api.md) for the listing/search HTTP contract,
-request examples, and API tests against the isolated MariaDB database.
+See [Customer API](docs/customer-api.md) for listing/search and customer details
+with associated laptops, request examples, and API tests against the isolated
+MariaDB database.
 See [Laptop API](docs/laptop-api.md) for laptop listing, device ID search, exact
 detail retrieval with customer references, and automated tests. Populate laptops
 using the importer below; customer seeding does not insert laptops.
