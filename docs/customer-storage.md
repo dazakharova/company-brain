@@ -2,7 +2,8 @@
 
 Customers are persisted in the existing MariaDB database using the application
 account from Compose. The backend's `app.customers` module provides storage;
-the [customer API](customer-api.md) lists and searches these stored records.
+the [customer API](customer-api.md) lists, searches, and retrieves these stored
+records with their associated laptops.
 The Electron Customers screen retrieves these records through the API. See the
 [client guide](../client/README.md) for configuration and end-to-end verification.
 File imports use the [admin import command](data-import.md), which can update
@@ -122,7 +123,8 @@ The first command returns the test container's exit code. Storage tests cover pe
 round trips, Unicode and parameterised queries, duplicate IDs, repeatable schema
 and CLI commands, seed preservation, concurrent seeds, and transaction rollback.
 The same command runs [customer HTTP API tests](customer-api.md#automated-tests)
-for listing, search, empty results, failure handling, and the OpenAPI contract.
+for listing, search, detail retrieval and laptop ownership, empty results, failure
+handling, and the OpenAPI contract.
 Tests recreate the test MVP tables and migration history between cases and refuse database names
 that do not end in `_test`. Run them through this isolated configuration.
 

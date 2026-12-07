@@ -59,7 +59,10 @@ def get_customer(customer_id: str) -> Customer | None:
     with connect_database() as connection, connection.cursor(DictCursor) as cursor:
         cursor.execute(f"{_SELECT} WHERE customer_id = %s", (customer_id,))
         row = cursor.fetchone()
-    return Customer(**row) if row is not None else None
+    # VARCHAR equality can ignore trailing spaces even with a binary collation.
+    if row is None or row["customer_id"] != customer_id:
+        return None
+    return Customer(**row)
 
 
 def list_customers(query: str = "") -> list[Customer]:

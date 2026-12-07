@@ -1,4 +1,4 @@
-# Customer listing and search API
+# Customer listing, search, and details API
 
 ## Request
 
@@ -56,6 +56,61 @@ The Electron Customers view consumes this endpoint through its isolated desktop
 bridge. See [the client guide](../client/README.md) for API address configuration
 and the real Electron/API/MariaDB workflow checks.
 
+## Customer details
+
+`GET /customers/{customer_id}` retrieves one stored customer and its associated
+laptops. The path ID is exact and case-sensitive; whitespace is not trimmed.
+For example, `/customers/CUST-002` does not match `cust-002` or a partial ID.
+IDs must contain 1–64 characters; IDs exceeding 64 characters return HTTP **422**
+with FastAPI's validation error identifying `path.customer_id`.
+
+HTTP **200** returns the same four customer fields as the listing, plus a required
+`laptops` array. Every laptop includes the eight fields documented in the
+[Laptop API](laptop-api.md), including its owning `customer_id`. The following
+example illustrates the shape with one laptop:
+
+```json
+{
+  "customer_id": "CUST-002",
+  "organisation_name": "West Quay Accounting",
+  "support_email": "it@westquay.example",
+  "site": "Central Office",
+  "laptops": [
+    {
+      "device_id": "LT-1042",
+      "customer_id": "CUST-002",
+      "manufacturer": "Dell",
+      "model": "Latitude 5450",
+      "serial_number": "EI-SAMPLE-1042",
+      "operating_system": "Windows 11 Pro",
+      "site": "Central Office",
+      "status": "in_repair"
+    }
+  ]
+}
+```
+
+Laptops are selected by exact customer ID, ordered by ascending `device_id`,
+and include all statuses (`active`, `in_repair`, `retired`) without pagination.
+Shared organisation names, contact details, or sites do not establish ownership.
+Laptop sites are returned as stored and may differ from the customer's site.
+The existing listing/search endpoint continues to return only the four customer
+fields.
+
+| Condition | Response |
+| --- | --- |
+| Existing customer with laptops | **200**, customer fields and only its associated laptops |
+| Existing customer without laptops | **200**, customer fields and `"laptops": []` |
+| Unknown customer ID | **404**, `{"detail": "Customer not found"}` |
+| ID longer than 64 characters | **422**, path validation error |
+| Customer or laptop database lookup fails | **503**, `{"detail": "Database unavailable"}` |
+
+A failed laptop lookup never returns a partial customer or an empty laptop
+array. Both endpoints only read persisted data and do not create tables, import
+files, or seed customers. Apply migrations before requesting details; missing
+tables produce 503. Requests for an unknown customer return 404 without querying
+laptops. Responses exclude credentials, connection details, SQL, and driver errors.
+
 ## Try it locally
 
 From the repository root, with the services running:
@@ -67,20 +122,34 @@ curl http://localhost:8000/customers
 curl --get --data-urlencode 'query=West Quay' http://localhost:8000/customers
 curl --get --data-urlencode 'query=cust-003' http://localhost:8000/customers
 curl --get --data-urlencode 'query=no matching organisation' http://localhost:8000/customers
+curl http://localhost:8000/customers/CUST-002
+curl -i http://localhost:8000/customers/CUST-999
 ```
 
+On an empty database, seeding creates customers without laptops, so the detail
+request above returns `"laptops": []`. To populate the supplied fictional data:
+
+```sh
+make import-preview ONLY="customers laptops"
+make import ONLY="customers laptops"
+curl http://localhost:8000/customers/CUST-002
+```
+
+The full sample pack has 12 laptops across three customers; `LT-1042` belongs
+to `CUST-002`. See [Data import](data-import.md) for native and server commands.
 Use the configured `API_PORT` if it differs from 8000. The live
 [Swagger UI](http://localhost:8000/docs) and
-[OpenAPI schema](http://localhost:8000/openapi.json) describe the query parameter,
-customer response fields, and database failure response.
+[OpenAPI schema](http://localhost:8000/openapi.json) describe both endpoints,
+parameters, customer and nested laptop fields, and error responses under the
+`Customers` tag.
 
 ## Automated tests
 
 Run from the repository root with Docker available:
 
 ```sh
-docker compose -f compose.storage-test.yaml up --build --abort-on-container-exit --exit-code-from test
-docker compose -f compose.storage-test.yaml down
+make backend-check
+make backend-test
 ```
 
 This runs the existing storage tests and customer API tests against an isolated,
@@ -92,4 +161,9 @@ library. No extra test dependencies are required.
 Coverage includes persisted fields and ordering, empty databases, full and
 partial organisation/ID searches, case and surrounding whitespace, blank and
 no-match searches, Unicode, literal wildcard characters, SQL injection input,
-database failures and recovery, and the generated OpenAPI contract.
+database failures and recovery, and the generated OpenAPI contract. Detail tests
+also verify all persisted fields, exact customer retrieval, laptop ownership and
+ordering across all statuses, customers without laptops, unknown IDs, case-distinct
+IDs, ID length validation, imported sample associations, stored updates, and
+failure handling for both customer and laptop lookups. The existing Compose test
+runner and backend CI automatically discover these tests.

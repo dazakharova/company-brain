@@ -48,6 +48,15 @@ def list_laptops(query: str = "") -> list[Laptop]:
     return [Laptop(**row) for row in rows]
 
 
+def list_customer_laptops(customer_id: str) -> list[Laptop]:
+    """List only laptops with this exact customer ID, in device ID order."""
+    with connect_database() as connection, connection.cursor(DictCursor) as cursor:
+        cursor.execute(f"{_SELECT} WHERE customer_id = %s ORDER BY device_id", (customer_id,))
+        rows = cursor.fetchall()
+    # Keep ownership exact despite MariaDB's trailing-space-insensitive equality.
+    return [Laptop(**row) for row in rows if row["customer_id"] == customer_id]
+
+
 def get_laptop(device_id: str) -> Laptop | None:
     """Retrieve one laptop by its exact, case-sensitive ID, or return None."""
     with connect_database() as connection, connection.cursor(DictCursor) as cursor:

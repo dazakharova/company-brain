@@ -11,8 +11,8 @@
 
 - [Python linting and formatting](backend-linting.md): Ruff installation, direct lint and
   format commands, and violation-fixing guidance.
-- [Customer listing and search API](customer-api.md): HTTP contract, examples,
-  error responses, and automated API tests.
+- [Customer listing, search, and details API](customer-api.md): customer fields,
+  associated laptops, HTTP contract, examples, errors, and automated API tests.
 - [Laptop listing, search, and details API](laptop-api.md): device ID lookup,
   customer references, error responses, and automated API tests.
 - [Customer storage and development data](customer-storage.md): schema setup,

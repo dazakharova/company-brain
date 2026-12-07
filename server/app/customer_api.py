@@ -1,12 +1,13 @@
-"""HTTP interface for listing and searching persisted customers."""
+"""HTTP interface for listing, searching, and retrieving persisted customers."""
 
 from typing import Annotated
 
 import pymysql
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Path, Query
 
-from app.api_models import ErrorResponse
-from app.customers import Customer, list_customers
+from app.api_models import CustomerDetails, ErrorResponse
+from app.customers import Customer, get_customer, list_customers
+from app.laptops import list_customer_laptops
 
 router = APIRouter(tags=["Customers"])
 
@@ -37,5 +38,44 @@ def customers(
     """
     try:
         return list_customers(query)
+    except (pymysql.MySQLError, OSError, KeyError, ValueError):
+        raise HTTPException(status_code=503, detail="Database unavailable") from None
+
+
+@router.get(
+    "/customers/{customer_id}",
+    response_model=CustomerDetails,
+    summary="Get customer details and associated laptops",
+    responses={
+        404: {"model": ErrorResponse, "description": "Customer not found"},
+        503: {"model": ErrorResponse, "description": "Database unavailable"},
+    },
+)
+def customer(
+    customer_id: Annotated[
+        str,
+        Path(
+            min_length=1,
+            max_length=64,
+            description="Exact, case-sensitive customer ID. Whitespace is not trimmed.",
+            examples=["CUST-002"],
+        ),
+    ],
+) -> CustomerDetails:
+    """Return the four customer fields and only that customer's laptops.
+
+    Laptops include all eight device fields and are ordered by device ID, with
+    all statuses included. A customer without laptops has `laptops: []`.
+    Unknown IDs return HTTP 404 with `{"detail": "Customer not found"}`; IDs
+    longer than 64 characters return HTTP 422. Database connection or query
+    failures return HTTP 503 with `{"detail": "Database unavailable"}`.
+    """
+    try:
+        result = get_customer(customer_id)
+        if result is None:
+            raise HTTPException(status_code=404, detail="Customer not found")
+        return CustomerDetails(
+            **result.model_dump(), laptops=list_customer_laptops(result.customer_id)
+        )
     except (pymysql.MySQLError, OSError, KeyError, ValueError):
         raise HTTPException(status_code=503, detail="Database unavailable") from None
