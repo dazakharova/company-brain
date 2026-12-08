@@ -1,22 +1,27 @@
 # Company Brain desktop client
 
-Electron client built with HTML, CSS, and JavaScript. Both screens retrieve records
-from FastAPI and MariaDB:
+Electron client built with HTML, CSS, and JavaScript. Both list screens retrieve
+records from FastAPI and MariaDB:
 
 - **Customers** lists organisation names, customer IDs, support emails, and sites.
-  Search by full or partial organisation name or customer ID.
+  Search by full or partial organisation name or customer ID. Click anywhere on a
+  customer row to open its details; keyboard users can focus the organisation name
+  and press Enter. The detail page shows its name, ID, support email, site, and
+  associated laptops from `GET /customers/{customer_id}`. Laptop IDs remain plain
+  text; individual laptop pages are outside this task's scope.
 - **Devices** opens **Laptops**, listing device ID, manufacturer/model, owning
   customer name, and status, following the design concept's four-column list.
   Search by full or partial device ID; other fields are not searched. Active,
   in-repair, and retired laptops all remain visible. Serial number, OS, and site
-  are returned by the API but reserved for the future record screen.
+  are returned by the API but reserved for the future laptop record screen.
 
 Search ignores case and surrounding whitespace. Clearing restores the full list.
-Switching between screens preserves each query and cancels pending requests.
-Both views use shared design tokens/components, the navy navigation rail, and
-responsive icon navigation. Support guides remain disabled. Loading, no-results,
-empty-list, and error/retry states are included. There is no mock data fallback.
-Record-detail navigation is outside the list/search scope; rows are plain text.
+Switching between screens and returning from a customer preserves each list's
+query and cancels pending requests. Browser Back/Forward and direct customer
+routes (`#customers/CUST-002`) are supported. Both views use shared design
+components, the navy navigation rail, and responsive icon navigation. Support
+guides remain disabled. Loading, no-results, empty-list, and error/retry states
+are included. There is no mock data fallback.
 
 ## Setup
 
@@ -48,12 +53,13 @@ Run from `client/`:
 | `npm run dev` | Launch with Developer Tools. |
 | `npm run lint` | Check JavaScript with ESLint. |
 | `npm run lint:fix` | Apply automatic lint fixes. |
-| `npm test` | Test HTTP encoding, configuration, invalid responses, errors, timeouts, and cancellation. |
-| `npm run test:ui` | Test listing/search in the actual Electron window against a running, seeded API. Requires a desktop session. |
+| `npm test` | Test HTTP encoding, configuration, detail validation, IPC restrictions, errors, timeouts, and cancellation. |
+| `npm run test:ui` | Test customer details/row navigation, both list searches, and associated laptops in Electron against a running, seeded API. Requires a desktop session. |
 | `npm run test:integration` | Start a disposable FastAPI/MariaDB stack, verify the full Electron workflow and outages, then remove the stack. Requires Docker and a desktop session. |
 
 Add `-- --screenshots` to either UI command to save desktop and compact previews
-in `test-results/customers/` and `test-results/laptops/` (ignored by Git).
+of the customer list/detail views in `test-results/customers/` and the laptop list
+in `test-results/laptops/` (ignored by Git).
 
 ## GitHub Actions
 
@@ -82,14 +88,18 @@ client/
     ├── main/window.cjs      # Shared production/test window setup
     ├── main/customers.cjs   # HTTP adapter and restricted customer IPC
     ├── main/laptops.cjs     # HTTP adapter and restricted laptop IPC
+    ├── main/records.cjs     # Customer detail transport, validation, and IPC lifecycle
     ├── main/environment.cjs # Loads public client settings from the root .env
     ├── preload/preload.cjs  # Isolated bridge to the renderer
     └── renderer/
         ├── index.html      # Shared shell and content security policy
-        ├── app.js          # Navigation, screen cleanup, and preserved searches
+        ├── app.js          # Navigation, record routing, cleanup, and retained searches
         ├── styles.css      # Layout using the supplied design concept
         ├── design-system/  # Shared design tokens and scoped components
-        ├── screens/        # Customers and Laptops list/search views
+        ├── screens/customers.js
+        ├── screens/customer.js
+        ├── screens/record.js # Customer detail loading, retry, and cleanup
+        ├── screens/laptops.js
         └── services/       # Cancellable customer and laptop bridge adapters
 ```
 
@@ -108,6 +118,12 @@ away to cancel requests and remove listeners.
 
 The customer service exposes `list({ query, signal })`, returning a promise of
 records with `customer_id`, `organisation_name`, `support_email`, and `site`.
+It also exposes `get({ customerId, signal })`, returning those fields plus
+`laptops`, and returns `null` only for HTTP 404. An existing customer without laptops
+displays **No laptops assigned to this customer.** Unknown customers display
+**Customer not found**, with navigation back to Customers. Connection,
+database, and invalid-response errors display a retry action; they never become
+empty laptop lists. Detail navigation cancels requests and ignores late responses.
 The renderer adapter calls the preload bridge; the main process makes
 `GET /customers` requests with the encoded `query` parameter. Requests time out
 after 10 seconds, and a new search cancels its predecessor. HTTP errors, invalid
@@ -173,12 +189,17 @@ npm run test:integration -- --screenshots
 
 The integration command uses `compose.client-test.yaml`, a separate tmpfs MariaDB
 database, and host API port **18007**. Set `CLIENT_TEST_API_PORT` in the root
-`.env` or shell environment to use another free port. It never uses the development database. The check seeds three demo
-records and inserts a fourth record only in MariaDB to prove that the rendered
+`.env` or shell environment to use another free port. It never uses the development
+database. The check seeds three demo customers, imports the 12 supplied sample
+laptops, and inserts a fourth customer only in MariaDB to prove that the rendered
 records come from storage. It verifies organisation and ID searches, partial and
 Unicode queries, loading, no matches, clearing/focus, safe rendering, stopping and
 restarting FastAPI, database failure (HTTP 503), retry, an empty database, refresh,
-and the desktop/compact layouts. It removes its containers and network on exit.
+and the desktop/compact layouts. Customer detail checks cover agreed fields,
+exact laptop associations, whole-row clicks, keyboard navigation,
+Back/Forward, preserved searches, unknown customers, malformed routes, laptop-free customers,
+API/database errors, retry, and stale-response cleanup. It removes its containers
+and network on exit.
 
 Laptop checks import the 12 supplied laptop records into the disposable database
 and insert an additional database-only laptop. They verify the four displayed
@@ -202,8 +223,8 @@ missing-file fallback, and loading only public client settings.
 
 - Context isolation and renderer sandboxing are enabled; renderer Node.js access
   is disabled.
-- The preload exposes `window.desktop.electronVersion` and list/cancel operations
-  for customers and laptops. The main process validates IPC arguments and accepts
+- The preload exposes `window.desktop.electronVersion`, customer list/get/cancel,
+  and laptop list/cancel operations. The main process validates IPC arguments and accepts
   requests only from that window's main frame. API destinations are configured in
   the main process, never supplied by renderer calls. Raw IPC and Node APIs remain
   private.

@@ -1,0 +1,80 @@
+const LAPTOP_FIELDS = ['device_id', 'customer_id', 'manufacturer', 'model',
+  'serial_number', 'operating_system', 'site', 'status'];
+
+function apiEndpoint(resource, baseUrl = process.env.COMPANY_BRAIN_API_URL ?? 'http://127.0.0.1:8000') {
+  const url = new URL(baseUrl);
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password
+    || url.search || url.hash) {
+    throw new Error('COMPANY_BRAIN_API_URL must be an HTTP(S) base URL without credentials, query, or fragment.');
+  }
+  url.pathname = `${url.pathname.replace(/\/$/, '')}/${resource}`;
+  return url;
+}
+
+function isLaptop(laptop) {
+  return laptop && LAPTOP_FIELDS.every((field) => typeof laptop[field] === 'string')
+    && ['active', 'in_repair', 'retired'].includes(laptop.status);
+}
+
+// null crosses the isolated bridge intact, unlike custom properties on errors.
+async function getRecord(endpoint, id, { fetchImpl, timeoutMs, signal, validate }) {
+  const url = new URL(endpoint);
+  url.pathname += `/${encodeURIComponent(id)}`;
+  const response = await fetchImpl(url, {
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs),
+    headers: { Accept: 'application/json' },
+    redirect: 'error',
+  });
+  if (response.status === 404) {
+    return null;
+  }
+  if (!response.ok) {
+    throw new Error(`Record API returned HTTP ${response.status}`);
+  }
+  const record = await response.json();
+  if (!validate(record)) {
+    throw new Error('Record API returned invalid details');
+  }
+  return record;
+}
+
+function registerDetailIPC(webContents, resource, get) {
+  const requests = new Map();
+  const cancelAll = () => {
+    for (const controller of requests.values()) {
+      controller.abort();
+    }
+    requests.clear();
+  };
+  webContents.ipc.handle(`${resource}:get`, async (event, id, requestId) => {
+    if (event.senderFrame !== webContents.mainFrame || typeof id !== 'string'
+      || !id.length || [...id].length > 64 || !Number.isSafeInteger(requestId)
+      || requests.has(requestId)) {
+      throw new Error('Invalid detail request');
+    }
+    const controller = new AbortController();
+    requests.set(requestId, controller);
+    try {
+      return await get(id, controller.signal);
+    } catch {
+      throw new Error('Unable to load record');
+    } finally {
+      if (requests.get(requestId) === controller) {
+        requests.delete(requestId);
+      }
+    }
+  });
+  webContents.ipc.on(`${resource}:cancel`, (event, requestId) => {
+    if (event.senderFrame === webContents.mainFrame) {
+      requests.get(requestId)?.abort();
+    }
+  });
+  webContents.on('did-start-navigation', (_event, _url, _inPlace, isMainFrame) => {
+    if (isMainFrame) {
+      cancelAll();
+    }
+  });
+  webContents.once('destroyed', cancelAll);
+}
+
+module.exports = { apiEndpoint, getRecord, isLaptop, registerDetailIPC };

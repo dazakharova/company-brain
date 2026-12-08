@@ -1,3 +1,5 @@
+import { callBridge } from './bridge.js';
+
 /**
  * @typedef {Object} Customer
  * @property {string} customer_id
@@ -5,27 +7,25 @@
  * @property {string} support_email
  * @property {string} site
  *
+ * @typedef {Object} CustomerLaptop
+ * @property {string} device_id
+ * @property {string} customer_id
+ * @property {string} manufacturer
+ * @property {string} model
+ * @property {string} serial_number
+ * @property {string} operating_system
+ * @property {string} site
+ * @property {'active' | 'in_repair' | 'retired'} status
+ *
  * @typedef {Object} CustomersService
  * @property {(options?: {query?: string, signal?: AbortSignal}) => Promise<Customer[]>} list
+ * @property {(options: {customerId: string, signal?: AbortSignal}) => Promise<(Customer & {laptops: CustomerLaptop[]}) | null>} get
  */
-
-let nextRequestId = 0;
 
 /** Adapt the isolated desktop bridge to the screen's cancellable service. */
 export function createCustomersService(bridge = window.desktop.customers) {
   return {
-    async list({ query = '', signal } = {}) {
-      signal?.throwIfAborted();
-      const requestId = ++nextRequestId;
-      const cancel = () => bridge.cancel(requestId);
-      signal?.addEventListener('abort', cancel, { once: true });
-      try {
-        const customers = await bridge.list(query.trim(), requestId);
-        signal?.throwIfAborted();
-        return customers;
-      } finally {
-        signal?.removeEventListener('abort', cancel);
-      }
-    },
+    list: ({ query = '', signal } = {}) => callBridge(bridge, 'list', query.trim(), signal),
+    get: ({ customerId, signal }) => callBridge(bridge, 'get', customerId, signal),
   };
 }

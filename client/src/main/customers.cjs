@@ -1,18 +1,20 @@
 const CUSTOMER_FIELDS = ['customer_id', 'organisation_name', 'support_email', 'site'];
+const { apiEndpoint, getRecord, isLaptop, registerDetailIPC } = require('./records.cjs');
 
-function customersEndpoint(baseUrl = process.env.COMPANY_BRAIN_API_URL ?? 'http://127.0.0.1:8000') {
-  const url = new URL(baseUrl);
-  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password
-    || url.search || url.hash) {
-    throw new Error('COMPANY_BRAIN_API_URL must be an HTTP(S) base URL without credentials, query, or fragment.');
-  }
-  url.pathname = `${url.pathname.replace(/\/$/, '')}/customers`;
-  return url;
+function customersEndpoint(baseUrl) {
+  return apiEndpoint('customers', baseUrl);
 }
 
 function createCustomersClient({ baseUrl, fetchImpl = fetch, timeoutMs = 10000 } = {}) {
   const endpoint = customersEndpoint(baseUrl);
   return {
+    get: ({ customerId, signal }) => getRecord(endpoint, customerId, {
+      fetchImpl, timeoutMs, signal,
+      validate: (customer) => customer && customer.customer_id === customerId
+        && CUSTOMER_FIELDS.every((field) => typeof customer[field] === 'string')
+        && Array.isArray(customer.laptops)
+        && customer.laptops.every((laptop) => isLaptop(laptop) && laptop.customer_id === customerId),
+    }),
     async list({ query = '', signal } = {}) {
       const url = new URL(endpoint);
       if (query.trim()) {
@@ -37,6 +39,7 @@ function createCustomersClient({ baseUrl, fetchImpl = fetch, timeoutMs = 10000 }
 }
 
 function registerCustomersIPC(webContents, client = createCustomersClient()) {
+  registerDetailIPC(webContents, 'customers', (id, signal) => client.get({ customerId: id, signal }));
   const requests = new Map();
   const cancelAll = () => {
     for (const controller of requests.values()) {

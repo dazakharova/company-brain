@@ -108,11 +108,17 @@ export function renderCustomersScreen(container, { customerService, initialQuery
           const cell = document.createElement(field === 'organisation_name' ? 'th' : 'td');
           if (field === 'organisation_name') {
             cell.scope = 'row';
+            const link = document.createElement('a');
+            link.className = 'customer-row-link';
+            link.href = `#customers/${encodeURIComponent(customer.customer_id)}`;
+            link.textContent = customer[field];
+            cell.append(link);
+          } else {
+            cell.textContent = customer[field];
           }
           if (field === 'customer_id') {
             cell.className = 'cb-id';
           }
-          cell.textContent = customer[field];
           row.append(cell);
         }
         fragment.append(row);
@@ -140,6 +146,17 @@ export function renderCustomersScreen(container, { customerService, initialQuery
   }
 
   const listenerOptions = { signal: events.signal };
+  // Keep the table's native semantics and a keyboard-accessible link, while
+  // allowing pointer users to open a customer from any cell or row whitespace.
+  rows.addEventListener('click', (event) => {
+    if (event.defaultPrevented || event.button !== 0
+      || event.target.closest('a, button, input, select, textarea')
+      || window.getSelection()?.isCollapsed === false) {
+      return;
+    }
+    const row = event.target.closest('tr');
+    row?.querySelector('a').click();
+  }, listenerOptions);
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     loadCustomers();

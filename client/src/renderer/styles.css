@@ -73,6 +73,19 @@ body { margin: 0; }
 }
 .skip-link:focus { top: 8px; }
 #customer-results, #laptop-results { min-width: 0; }
+#customer-rows tr { cursor: pointer; }
+.cb-ui .customer-row-link { color: inherit; text-decoration: none; }
+#customer-rows tr:focus-within { background: var(--cb-color-canvas); }
+.record-screen > a { justify-self: start; }
+.record-back { gap: var(--cb-space-2); font-weight: 500; }
+.record-back svg { width: 16px; height: 16px; flex-shrink: 0; }
+.cb-ui .record-back:hover {
+  color: var(--cb-color-primary-hover);
+  border-color: var(--cb-color-primary);
+}
+.record-screen h1 { overflow-wrap: anywhere; }
+#customer-laptops .cb-table { min-width: 860px; }
+#customer-laptops tbody th { min-width: 110px; }
 .cb-state { color: var(--cb-color-muted); }
 .customers-screen .cb-table tbody th { min-width: 190px; }
 .customers-screen .cb-table td:last-child { min-width: 130px; }
