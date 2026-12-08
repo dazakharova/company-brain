@@ -15,6 +15,8 @@
   associated laptops, HTTP contract, examples, errors, and automated API tests.
 - [Laptop listing, search, and details API](laptop-api.md): device ID lookup,
   customer references, error responses, and automated API tests.
+- [Support-ticket retrieval API](ticket-api.md): ticket details, customer and
+  laptop histories, UTC timestamps, nullable fields, errors, and automated tests.
 - [Customer storage and development data](customer-storage.md): schema setup,
   repeatable seeding, storage usage, and isolated integration tests.
 - [Database migrations](database-migrations.md): versioned upgrades, existing

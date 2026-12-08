@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from app.customer_api import router as customer_router
 from app.database import DatabaseUnavailable, check_database
 from app.laptop_api import router as laptop_router
+from app.ticket_api import router as ticket_router
 
 app = FastAPI(
     title="Company Brain API",
@@ -17,6 +18,7 @@ app = FastAPI(
 )
 app.include_router(customer_router)
 app.include_router(laptop_router)
+app.include_router(ticket_router)
 
 
 class HealthResponse(BaseModel):
