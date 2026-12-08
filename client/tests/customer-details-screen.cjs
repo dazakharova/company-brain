@@ -43,6 +43,34 @@ module.exports = async function checkCustomerDetails({ window, run, check, waitF
       && document.querySelector('#laptop-rows').textContent.includes('In repair')`,
     'associated laptops contain only this customer’s persisted devices, including repair status');
   }
+  await check("!document.querySelector('#customer-laptops a') && document.querySelector('nav [aria-current=page]').hash === '#customers'",
+    'customer details retain plain-text laptop IDs and the active Customers marker');
+
+  // Both feature branches share the router and query state. Exercise the paths
+  // across their screens so a merge cannot silently replace either workflow.
+  const laptopSettled = "document.querySelector('#laptop-results')?.getAttribute('aria-busy') === 'false'";
+  await run("document.querySelector('nav a[href=\"#devices\"]').click()");
+  await waitFor(laptopSettled);
+  await run("document.querySelector('#laptop-search').value = 'lt-1042'; document.querySelector('form').requestSubmit()");
+  await waitFor(laptopSettled);
+  await check("document.querySelector('nav [aria-current=page]').hash === '#devices' && document.querySelector('#laptop-rows th').textContent === 'LT-1042'",
+    'Devices navigation and laptop search work when leaving customer details');
+  await run("document.querySelector('nav a[href=\"#customers\"]').click()");
+  await waitFor(listSettled);
+  await check("document.querySelector('#customer-search').value === '  West Quay  '",
+    'the customer search survives switching from details to Devices and back');
+  await run("document.querySelector('#customer-rows tr').click()");
+  await waitFor(settled);
+  await run("document.querySelector('nav a[href=\"#devices\"]').click()");
+  await waitFor(laptopSettled);
+  await check("document.querySelector('#laptop-search').value === 'lt-1042' && document.querySelectorAll('#laptop-rows tr').length === 1",
+    'the laptop search survives reopening a customer detail page');
+  await run("document.querySelector('#clear-search').click()");
+  await waitFor(laptopSettled);
+  await run("document.querySelector('nav a[href=\"#customers\"]').click()");
+  await waitFor(listSettled);
+  await run("document.querySelector('#customer-rows tr').click()");
+  await waitFor(settled);
   await run('history.back()');
   await waitFor(listSettled);
   await check("document.querySelector('input').value === '  West Quay  '", 'history Back returns to the preserved customer search');

@@ -72,7 +72,7 @@ body { margin: 0; }
   background: var(--cb-color-surface);
 }
 .skip-link:focus { top: 8px; }
-#customer-results { min-width: 0; }
+#customer-results, #laptop-results { min-width: 0; }
 #customer-rows tr { cursor: pointer; }
 .cb-ui .customer-row-link { color: inherit; text-decoration: none; }
 #customer-rows tr:focus-within { background: var(--cb-color-canvas); }
@@ -87,8 +87,12 @@ body { margin: 0; }
 #customer-laptops .cb-table { min-width: 860px; }
 #customer-laptops tbody th { min-width: 110px; }
 .cb-state { color: var(--cb-color-muted); }
-.cb-table tbody th { min-width: 190px; }
-.cb-table td:last-child { min-width: 130px; }
+.customers-screen .cb-table tbody th { min-width: 190px; }
+.customers-screen .cb-table td:last-child { min-width: 130px; }
+.laptops-screen .cb-table { min-width: 680px; }
+.laptops-screen .cb-table tbody th { min-width: 100px; }
+.laptops-screen .cb-table td:nth-child(2) { min-width: 180px; }
+.laptops-screen .cb-table td:nth-child(3) { min-width: 190px; }
 @media (max-width: 959px) {
   .app-shell { grid-template-columns: 64px minmax(0, 1fr); }
   .rail { padding: 24px 8px; }

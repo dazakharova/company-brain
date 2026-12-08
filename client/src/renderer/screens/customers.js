@@ -1,6 +1,7 @@
 /**
  * @param {HTMLElement} container
- * @param {{customerService: import('../services/customers.js').CustomersService, initialQuery?: string, onQueryChange?: (query: string) => void}} options
+ * @param {{customerService: import('../services/customers.js').CustomersService,
+ *   initialQuery?: string, onQueryChange?: (query: string) => void}} options
  * @returns {() => void} Cleanup for a future screen/navigation change.
  */
 export function renderCustomersScreen(container, { customerService, initialQuery = '', onQueryChange = () => {} }) {
