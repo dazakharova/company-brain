@@ -47,13 +47,20 @@ install -d -m 700 -o root -g root /etc/company-brain
 read -rs DB_PW                # paste the application password from the password manager
 [[ "$DB_PW" =~ ^[A-Za-z0-9]{24,}$ ]] && printf 'DB_PASSWORD=%s\n' "$DB_PW" >> /etc/company-brain/api.env && echo written || echo "invalid, nothing written"
 unset DB_PW
-cut -d= -f1 /etc/company-brain/api.env     # names only: DB_HOST DB_PORT DB_NAME DB_USER DB_PASSWORD
+cut -d= -f1 /etc/company-brain/api.env     # names only, including COMPANY_BRAIN_DOCUMENT_ROOT
 stat -c '%U %a' /etc/company-brain/api.env # root 600
 ```
 
 Run step 4 in your own interactive SSH session (`ssh -t …`), not through a tool or a script that logs output. `read -rs` does not echo the input, and `printf` is a shell builtin, so the password never appears as a process argument or in the shell history. The letters-and-digits rule is the same as in [`deploy/db/`](../db/README.md).
 
 systemd reads `api.env` as root before it switches to `companybrain`, so the file can stay root-only.
+
+The environment template also sets `COMPANY_BRAIN_DOCUMENT_ROOT` to
+`/var/lib/company-brain/documents`. Create this persistent directory and make PDFs
+readable by `companybrain` before importing agreements. Existing deployments must
+add the setting to their environment file and restart the API. The importer and
+[agreement PDF API](../../docs/agreement-api.md) use the same root. Keep PDFs
+separate from Git and retain old files when replacing agreement metadata.
 
 ```bash
 # 5. Schema and development data, as the service user with the service's environment

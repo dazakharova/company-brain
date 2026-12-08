@@ -150,6 +150,8 @@ accounts separately before changing them in `.env`.
 | Customer details: [http://localhost:8000/customers/CUST-002](http://localhost:8000/customers/CUST-002) | HTTP 200, four customer fields plus only its associated `laptops`; no laptops return `laptops: []`; exact case-sensitive lookup; unknown IDs return 404 |
 | Laptop listing/search: [http://localhost:8000/laptops](http://localhost:8000/laptops) | HTTP 200, stored laptop array; optional `query` matches a literal device ID substring, ignoring case; no matches return `[]` |
 | Laptop details: [http://localhost:8000/laptops/LT-1042](http://localhost:8000/laptops/LT-1042) | HTTP 200, eight laptop fields including `customer_id`; exact case-sensitive lookup; unknown IDs return 404 |
+| Customer agreements: [http://localhost:8000/customers/CUST-002/agreements](http://localhost:8000/customers/CUST-002/agreements) | HTTP 200, all agreement periods with inclusive `is_current` validity |
+| Agreement PDF: [http://localhost:8000/agreements/AGR-002-2026A/pdf](http://localhost:8000/agreements/AGR-002-2026A/pdf) | Open the stored PDF inline by exact agreement ID, including expired agreements |
 | Swagger UI: [http://localhost:8000/docs](http://localhost:8000/docs) | Interactive API documentation |
 | OpenAPI schema: [http://localhost:8000/openapi.json](http://localhost:8000/openapi.json) | Machine-readable API definition |
 
@@ -186,6 +188,8 @@ MariaDB database.
 See [Laptop API](docs/laptop-api.md) for laptop listing, device ID search, exact
 detail retrieval with customer references, and automated tests. Populate laptops
 using the importer below; customer seeding does not insert laptops.
+See [Agreement API](docs/agreement-api.md) for customer agreement retrieval,
+inclusive validity, PDF access, document-root configuration, and automated tests.
 
 ## Import CSV, JSON, agreements and guides
 

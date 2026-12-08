@@ -5,6 +5,7 @@ from typing import Literal
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
+from app.agreement_api import router as agreement_router
 from app.customer_api import router as customer_router
 from app.database import DatabaseUnavailable, check_database
 from app.laptop_api import router as laptop_router
@@ -17,6 +18,7 @@ app = FastAPI(
 )
 app.include_router(customer_router)
 app.include_router(laptop_router)
+app.include_router(agreement_router)
 
 
 class HealthResponse(BaseModel):
