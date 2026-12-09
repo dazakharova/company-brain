@@ -188,6 +188,8 @@ MariaDB database.
 See [Laptop API](docs/laptop-api.md) for laptop listing, device ID search, exact
 detail retrieval with customer references, and automated tests. Populate laptops
 using the importer below; customer seeding does not insert laptops.
+See [Support-ticket API](docs/ticket-api.md) for individual ticket retrieval,
+customer and laptop ticket histories, UTC timestamps, and error responses.
 See [Agreement API](docs/agreement-api.md) for customer agreement retrieval,
 inclusive validity, PDF access, document-root configuration, and automated tests.
 
