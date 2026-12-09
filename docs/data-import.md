@@ -108,10 +108,15 @@ For example, `pdf_path=agreements/agr-002-2026b.pdf` refers to
 
 The importer checks readable files, safe paths and PDF signatures; it does not
 copy PDFs or extract their text. Use a new filename for replacement PDFs, retain
-old files, and back up documents alongside the database. PDF serving is separate API work.
+old files, and back up documents alongside the database. The
+[Agreement API](agreement-api.md) lists customer agreements and serves their PDFs
+by agreement ID using the same configured document storage.
 
 Document root priority: `--document-root`, then `COMPANY_BRAIN_DOCUMENT_ROOT`,
 then the batch directory. Local Compose sets it to `/documents`.
+The API requires `COMPANY_BRAIN_DOCUMENT_ROOT` to be an absolute directory and has
+no batch-directory fallback; an importer `--document-root` override does not change
+the running API's storage configuration.
 
 ## Run on the server
 

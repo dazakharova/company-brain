@@ -7,6 +7,7 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.agreements import Agreement
 from app.customers import Customer
 from app.laptops import Laptop
 
@@ -55,14 +56,8 @@ def parse_date(value):
     return parsed
 
 
-class AgreementRecord(ImportModel):
-    agreement_id: str = Field(min_length=1, max_length=64)
-    customer_id: str = Field(min_length=1, max_length=64)
-    title: str = Field(min_length=1, max_length=255)
-    support_plan: str = Field(min_length=1, max_length=64)
-    valid_from: date
-    valid_until: date
-    pdf_path: str = Field(min_length=1, max_length=1024)
+class AgreementRecord(ImportModel, Agreement):
+    """Shared agreement fields with the stricter validation required for imports."""
 
     _dates = field_validator("valid_from", "valid_until", mode="before")(parse_date)
 
