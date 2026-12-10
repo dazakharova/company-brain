@@ -1,8 +1,10 @@
-const { BrowserWindow } = require('electron');
+const { BrowserWindow, shell } = require('electron');
 const path = require('node:path');
 const { createCustomersClient, registerCustomersIPC } = require('./customers.cjs');
 const { createLaptopsClient, registerLaptopsIPC } = require('./laptops.cjs');
 const { loadClientEnvironment } = require('./environment.cjs');
+const { registerGuidesIPC } = require('./guides.cjs');
+const { registerExternalLinksIPC } = require('./external-links.cjs');
 
 async function createWindow({ show = true } = {}) {
   loadClientEnvironment();
@@ -32,6 +34,8 @@ async function createWindow({ show = true } = {}) {
   }
   registerCustomersIPC(window.webContents, client);
   registerLaptopsIPC(window.webContents, laptopClient);
+  registerGuidesIPC(window.webContents);
+  registerExternalLinksIPC(window.webContents, (url) => shell.openExternal(url));
 
   await window.loadFile(path.join(__dirname, '../renderer/index.html'));
 
