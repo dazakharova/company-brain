@@ -3,12 +3,15 @@
 | Folder | Purpose |
 | --- | --- |
 | `client/` | Electron application |
+| `deploy/` | Server configuration for the proxy, API and database containers |
 | `server/` | FastAPI server |
 | `docs/` | Project documentation |
 | `sample-data/` | Fictional demo data, agreements, and guides |
 
 ## Development guides
 
+- [Deployment and operation](deployment.md): the three server containers, how they
+  communicate, updates, backups, certificate renewal, and known limitations.
 - [Python linting and formatting](backend-linting.md): Ruff installation, direct lint and
   format commands, and violation-fixing guidance.
 - [Customer listing, search, and details API](customer-api.md): customer fields,

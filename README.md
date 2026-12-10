@@ -6,9 +6,13 @@
 company-brain/
 ├── client/       # Electron application
 ├── server/       # FastAPI server
+├── deploy/       # Server configuration for the three LXC containers
 ├── docs/         # Project documentation
 └── sample-data/  # Fictional demo files
 ```
+
+The running server setup (three LXC containers, HTTPS entry point, operation and
+known limitations) is described in [Deployment and operation](docs/deployment.md).
 
 ## Get a local copy
 

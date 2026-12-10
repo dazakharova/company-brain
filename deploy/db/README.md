@@ -1,6 +1,6 @@
 # Database LXC (MariaDB)
 
-Setup of the database container for issue #23. The full deployment guide follows in #26.
+Setup of the database container for issue #23. How the three containers fit together is described in [Deployment and operation](../../docs/deployment.md).
 
 | | |
 |---|---|

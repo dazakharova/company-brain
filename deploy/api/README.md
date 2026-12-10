@@ -1,6 +1,6 @@
 # API LXC (FastAPI backend)
 
-Setup of the API container for issue #24. The full deployment guide follows in #26.
+Setup of the API container for issue #24. How the three containers fit together is described in [Deployment and operation](../../docs/deployment.md).
 
 | | |
 |---|---|
