@@ -207,20 +207,68 @@ by hand, following the setup steps in the respective README.
 
 ### Backups
 
+Backups are taken by hand, before every change on the server.
+
 | What | Status |
 |---|---|
-| Database dump | Done on the server before each change: 2026-12-05 (before the first migration) and 2026-12-10 (before the first import). Files in `/root/backups` on cb-api. Commands: [API update, step 1](../deploy/api/README.md#update). |
-| Restoring a dump | **Never done.** The dump starts each table with `DROP TABLE`, and the application account has no `DROP` privilege, so a restore must run on cb-db as MariaDB root. |
-| PDF folder | **Never backed up.** The PDFs are not in the database dump. |
+| Database dump | Taken on cb-api on 2026-12-05 (before the first migration), 2026-12-10 (before the first import) and 2026-12-10 (with all imported data). Files in `/root/backups` (root 600). Commands: [API update, step 1](../deploy/api/README.md#update). |
+| PDF folder | Archived on 2026-12-10 as `/root/backups/documents-<date>.tar.gz` (root 600). The archive keeps owner and modes; the checksums of all four PDFs read from the archive match the originals. |
+| Copy outside the container | On 2026-12-10 the dump with data and the PDF archive were copied with `scp` to an admin's computer (folder 700, files 600, checksums compared). Not in the repository. |
+| Restore | Tested on 2026-12-10 into a separate database on cb-db, see [Restore test](#restore-test). |
 
-A possible PDF backup on cb-api, not yet run on the server:
+PDF archive, on cb-api (the PDFs are not in the database dump):
 
 ```bash
-(umask 077; tar -C /var/lib/company-brain -czf "/root/backups/documents-$(date +%F-%H%M).tar.gz" documents)
+A="/root/backups/documents-$(date +%F-%H%M).tar.gz"
+(umask 077; tar -C /var/lib/company-brain -czf "$A" documents)
+tar -tvzf "$A"
+for f in /var/lib/company-brain/documents/agreements/*.pdf; do   # compare without unpacking
+  [ "$(sha256sum < "$f")" = "$(tar -xOzf "$A" "${f#/var/lib/company-brain/}" | sha256sum)" ] && echo "OK $f" || echo "DIFF $f"
+done
 ```
 
-Both kinds of backup stay on cb-api. If that container is lost, so are the
-backups; copy them off the container to keep them safe.
+Copy off the container, on your own computer:
+
+```bash
+(umask 077; mkdir -p ~/company-brain-backups)
+(umask 077; scp cb-api:/root/backups/<file> ~/company-brain-backups/)
+```
+
+Compare `sha256sum` on the server with `shasum -a 256` locally.
+
+#### Restore test
+
+Done on 2026-12-10 with two dumps: the one from before the first import and a
+fresh one with all data. The live database `company_brain` was not touched.
+
+1. Transfer the dump from cb-api to cb-db without a stop in between, into a
+   root-only folder, and compare checksums on both sides:
+   `ssh cb-api 'cat /root/backups/<dump>' | ssh cb-db 'umask 077; mkdir -p /root/restore; cat > /root/restore/<dump>'`
+2. On cb-db, as MariaDB root (password typed interactively with `mariadb -u root -p`),
+   create `company_brain_restore_test` with the character set and collation of
+   `company_brain`.
+3. Load the dump: `mariadb -u root -p company_brain_restore_test < /root/restore/<dump>`.
+   Use one client call per dump. Dumps from MariaDB 11.8 switch the client to
+   sandbox mode in their first line, which blocks a later `SOURCE` in the same
+   session.
+4. Compare exact row counts (`COUNT(*)`) of all six tables and `CHECKSUM TABLE`
+   with `company_brain`.
+5. `DROP DATABASE company_brain_restore_test;` and delete `/root/restore`.
+
+Results:
+
+- The dumps contain no `USE` or `CREATE DATABASE`, so they load only into the
+  database named on the command line.
+- Dump before the import: 6 tables; `alembic_version` 1 row (`0002_mvp_tables`),
+  `customers` 3 rows, the other tables empty, as expected for that time.
+- Fresh dump: all six tables have the same row counts as the live database
+  (`alembic_version` 1, `customers` 3, `laptops` 12, `support_agreements` 4,
+  `support_guides` 8, `support_tickets` 9). `CHECKSUM TABLE` matched for the five
+  data tables; `alembic_version` (one row) was compared by value.
+
+A restore into `company_brain` itself has not been done. It replaces every table
+in the dump (`DROP TABLE IF EXISTS`), so stop the API service first and take a
+fresh dump before you start.
 
 ### Import new data
 
@@ -246,8 +294,9 @@ old file fail until they use the new one.
 | **`/docs` and `/openapi.json` are public.** | The full API description is visible to anyone; Nginx forwards every path. |
 | **No TLS between API and database.** | Queries and the password travel unencrypted inside `10.0.3.0/24`. Anyone with access to that network could read them. |
 | **No firewall rules.** | Protection relies on bind addresses and the account's host binding. Firewall changes in the school environment need the teacher's approval, which we have not requested. |
-| **Restoring a database backup has never been tested.** | We do not know for sure that a dump can be restored. |
-| **The PDF folder is not backed up**, and the PDFs are not in the database dump. | Losing cb-api loses the agreement PDFs that are not also in `sample-data/`. Backups that exist are stored on the same container. |
+| **Backups are manual.** There is no scheduled backup of the database or the PDF folder. | Changes made after the last manual backup are lost if cb-api or cb-db fails. |
+| **One copy outside the containers**, made by hand on one admin's computer. | If that computer is lost and the containers fail, there is no backup left. There is no regular off-site copy. |
+| **Restore tested only into a separate database.** A full recovery (rebuilding cb-api, unpacking the PDF archive, restoring into `company_brain`) has not been practised. | The dump and the archive are known to be complete, but the time and steps for a real recovery are not measured. |
 | **phpMyAdmin on cb-db is public** (`http://vamk.net:33003/phpmyadmin/`, plain HTTP). | Its login page is reachable from the internet, and a login there would send the password unencrypted. Whether to disable it is still open. |
 | **One container per role, no redundancy.** | If any container or the Proxmox host is down, the whole application is down. |
 

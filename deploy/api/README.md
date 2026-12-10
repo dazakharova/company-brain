@@ -95,7 +95,7 @@ After a reviewed change is merged to `main`, as root on the API LXC. Define the 
 # 1. Back up the database, as the service user with the service's environment
 install -d -m 700 /root/backups
 (umask 077
- systemd-run --quiet --wait --pipe --collect \
+ systemd-run --quiet --wait --pipe --collect --expand-environment=no \
    --uid=companybrain --gid=companybrain \
    -p EnvironmentFile=/etc/company-brain/api.env \
    /bin/sh -c 'MYSQL_PWD="$DB_PASSWORD" exec mariadb-dump -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USER" --single-transaction --no-tablespaces "$DB_NAME"' \
@@ -122,7 +122,7 @@ Then run the checks under [Verification](#verification).
 
 Notes on the steps:
 
-- Backup: the single quotes keep `$DB_PASSWORD` out of the admin shell; it is expanded only inside the one-off unit, and `MYSQL_PWD` keeps it off the command line. The application account has no `LOCK TABLES` or `PROCESS` privilege, so the dump uses `--single-transaction` (consistent InnoDB snapshot without locks) and `--no-tablespaces`. The client prints a warning that `--ssl-verify-server-cert` is disabled; that is the open API-to-database TLS question below, the dump still completes. The dump starts each table with `DROP TABLE IF EXISTS`, and the application account has no `DROP` privilege: a restore goes through the database LXC as MariaDB root (`mariadb -u root -p company_brain < file`). A restore has not been tested yet.
+- Backup: the single quotes keep `$DB_PASSWORD` out of the admin shell. `--expand-environment=no` stops systemd (version 257 on the containers) from substituting `$DB_PASSWORD` into the command line itself, which would show the password as an argument of `sh` in the process list. The shell inside the one-off unit expands it, and `MYSQL_PWD` keeps it off the command line. The application account has no `LOCK TABLES` or `PROCESS` privilege, so the dump uses `--single-transaction` (consistent InnoDB snapshot without locks) and `--no-tablespaces`. The client prints a warning that `--ssl-verify-server-cert` is disabled; that is the open API-to-database TLS question below, the dump still completes. The dump starts each table with `DROP TABLE IF EXISTS`, and the application account has no `DROP` privilege: a restore goes through the database LXC as MariaDB root. A restore into a separate test database was tested on 2026-12-10; see [Restore test](../../docs/deployment.md#restore-test).
 - Migrations: details in [docs/database-migrations.md](../../docs/database-migrations.md) (section "Server deployment"). `upgrade` prints "Database migrations are up to date." also when it has just applied revisions; `check` shows the revision the database is on.
 - Unit file: `systemctl daemon-reload` is needed after copying, otherwise `restart` keeps using the old unit. If the file did not change, copying it is harmless.
 
