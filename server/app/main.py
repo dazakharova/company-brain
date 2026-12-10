@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from app.agreement_api import router as agreement_router
 from app.customer_api import router as customer_router
 from app.database import DatabaseUnavailable, check_database
+from app.guide_api import router as guide_router
 from app.laptop_api import router as laptop_router
 from app.ticket_api import router as ticket_router
 
@@ -21,6 +22,7 @@ app.include_router(customer_router)
 app.include_router(laptop_router)
 app.include_router(agreement_router)
 app.include_router(ticket_router)
+app.include_router(guide_router)
 
 
 class HealthResponse(BaseModel):

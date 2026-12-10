@@ -19,6 +19,8 @@
   metadata, inclusive validity, PDF access, storage configuration, and tests.
 - [Support-ticket retrieval API](ticket-api.md): ticket details, customer and
   laptop histories, UTC timestamps, nullable fields, errors, and automated tests.
+- [Published guide API](guide-api.md): keyword search, Markdown retrieval,
+  effective revision dates, relative links, and errors.
 - [Customer storage and development data](customer-storage.md): schema setup,
   repeatable seeding, storage usage, and isolated integration tests.
 - [Database migrations](database-migrations.md): versioned upgrades, existing
