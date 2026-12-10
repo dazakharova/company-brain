@@ -1,20 +1,16 @@
-const LAPTOP_FIELDS = ['device_id', 'customer_id', 'manufacturer', 'model',
-  'serial_number', 'operating_system', 'site', 'status'];
-const LAPTOP_STATUSES = ['active', 'in_repair', 'retired'];
+const { apiEndpoint, getRecord, isLaptop, registerDetailIPC } = require('./records.cjs');
 
-function laptopsEndpoint(baseUrl = process.env.COMPANY_BRAIN_API_URL ?? 'http://127.0.0.1:8000') {
-  const url = new URL(baseUrl);
-  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password
-    || url.search || url.hash) {
-    throw new Error('COMPANY_BRAIN_API_URL must be an HTTP(S) base URL without credentials, query, or fragment.');
-  }
-  url.pathname = `${url.pathname.replace(/\/$/, '')}/laptops`;
-  return url;
+function laptopsEndpoint(baseUrl) {
+  return apiEndpoint('laptops', baseUrl);
 }
 
 function createLaptopsClient({ baseUrl, fetchImpl = fetch, timeoutMs = 10000 } = {}) {
   const endpoint = laptopsEndpoint(baseUrl);
   return {
+    get: ({ deviceId, signal }) => getRecord(endpoint, deviceId, {
+      fetchImpl, timeoutMs, signal,
+      validate: (laptop) => isLaptop(laptop) && laptop.device_id === deviceId,
+    }),
     async list({ query = '', signal } = {}) {
       const url = new URL(endpoint);
       if (query.trim()) {
@@ -29,9 +25,7 @@ function createLaptopsClient({ baseUrl, fetchImpl = fetch, timeoutMs = 10000 } =
         throw new Error(`Laptop API returned HTTP ${response.status}`);
       }
       const laptops = await response.json();
-      if (!Array.isArray(laptops) || laptops.some((laptop) => !laptop
-        || LAPTOP_FIELDS.some((field) => typeof laptop[field] !== 'string')
-        || !LAPTOP_STATUSES.includes(laptop.status))) {
+      if (!Array.isArray(laptops) || !laptops.every(isLaptop)) {
         throw new Error('Laptop API returned invalid records');
       }
       return laptops;
@@ -40,6 +34,7 @@ function createLaptopsClient({ baseUrl, fetchImpl = fetch, timeoutMs = 10000 } =
 }
 
 function registerLaptopsIPC(webContents, client = createLaptopsClient()) {
+  registerDetailIPC(webContents, 'laptops', (id, signal) => client.get({ deviceId: id, signal }));
   const requests = new Map();
   const cancelAll = () => {
     for (const controller of requests.values()) {

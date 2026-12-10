@@ -38,6 +38,17 @@ async function checkGuides({ window, run, check, waitFor, compose }) {
   await search('Office B');
   await check(`${items}.length === 1 && ${items}[0].textContent.includes('Revision 2.0') && !document.body.textContent.includes('Revision 3.0')`,
     'body search selects the published loan policy revision and excludes draft/archive data');
+  await run("document.querySelector('nav a[href=\"#devices\"]').click()");
+  await waitFor("document.querySelector('#laptop-results')?.getAttribute('aria-busy') === 'false'");
+  await run("document.querySelector('#laptop-search').value = 'LT-1042'; document.querySelector('form').requestSubmit()");
+  await waitFor("document.querySelector('#laptop-results')?.getAttribute('aria-busy') === 'false'");
+  await run("document.querySelector('#laptop-rows a').click()");
+  await waitFor("document.querySelector('#record-results')?.getAttribute('aria-busy') === 'false'");
+  await check("document.querySelector('h1').textContent === 'LT-1042' && document.querySelector('nav [aria-current=page]').hash === '#devices'",
+    'switching from guides opens laptop details with the Devices marker');
+  await backToResults();
+  await check(`${items}.length === 1 && document.querySelector('#guide-search').value === 'Office B' && document.querySelector('nav [aria-current=page]').hash === '#guides'`,
+    'returning from laptop details preserves the guide search and Guides marker');
   await openPolicy();
   await check("document.querySelector('#guide-title').textContent === 'Loan device policy' && document.querySelectorAll('#screen h1').length === 1 && document.querySelector('#guide-revision').textContent.includes('Revision 2.0 · Effective 2026-11-16') && document.querySelector('#guide-markdown h2').textContent === 'Eligibility and stock' && document.querySelector('#guide-markdown strong').textContent === 'Office B'",
     'reader renders the returned title, revision dates and formatted Markdown');

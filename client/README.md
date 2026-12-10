@@ -142,6 +142,13 @@ current API data. Missing owners display their customer ID; failure of either
 request displays an error and retry repeats both requests. Only the laptop request
 receives the device-ID query. No client-side filtering changes API search semantics.
 
+Open a laptop by clicking its row or pressing Enter on its device-ID link.
+Details retrieve `GET /laptops/{device_id}` and its owning customer through the API,
+show all eight device fields, and link to that customer. Back to laptops preserves
+the search. Unknown devices show **Laptop not found**; API, owner-lookup, and invalid
+response failures offer **Try again**. Navigation cancels pending detail requests.
+The integration command below also verifies this workflow and both window sizes.
+
 ## API address
 
 Electron automatically reads `COMPANY_BRAIN_API_URL` from the repository root
@@ -234,7 +241,7 @@ missing-file fallback, and loading only public client settings.
 - Context isolation and renderer sandboxing are enabled; renderer Node.js access
   is disabled.
 - The preload exposes `window.desktop.electronVersion`, customer list/get/cancel,
-  laptop list/cancel, and guide list/get/by-path/cancel/link operations. The main
+  laptop list/get/cancel, and guide list/get/by-path/cancel/link operations. The main
   process validates IPC arguments and accepts requests only from that window's
   main frame. API destinations are configured in
   the main process, never supplied by renderer calls. Raw IPC and Node APIs remain

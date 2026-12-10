@@ -1,5 +1,7 @@
-/** Loading, missing-customer, retry, and cleanup behaviour for customer details. */
-export function renderRecordScreen(container, { title, content, load, render }) {
+/** Shared loading, missing-record, retry, and cleanup behaviour for details. */
+export function renderRecordScreen(container, {
+  title, content, load, render, backHref = '#customers', backLabel = 'Back to customers',
+}) {
   container.innerHTML = `
     <section class="record-screen cb-stack" aria-labelledby="record-title">
       <a id="record-back" class="cb-button record-back" href="#customers">
@@ -21,6 +23,9 @@ export function renderRecordScreen(container, { title, content, load, render }) 
       </div>
     </section>`;
   const heading = container.querySelector('#record-title');
+  const back = container.querySelector('#record-back');
+  back.href = backHref;
+  back.querySelector('span').textContent = backLabel;
   const results = container.querySelector('#record-results');
   const state = container.querySelector('#record-state');
   const message = container.querySelector('#record-message');

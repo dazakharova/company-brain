@@ -3,6 +3,7 @@ import { createCustomersService } from './services/customers.js';
 import { renderCustomerScreen } from './screens/customer.js';
 import { renderLaptopsScreen } from './screens/laptops.js';
 import { createLaptopsService } from './services/laptops.js';
+import { renderLaptopScreen } from './screens/laptop.js';
 import { createGuidesService } from './services/guides.js';
 import { renderGuidesScreen } from './screens/guides.js';
 import { renderGuideScreen } from './screens/guide.js';
@@ -18,7 +19,7 @@ let cleanup;
 function navigate({ focus = false } = {}) {
   cleanup?.();
   const route = /^#guides(?:\/|$)/.test(location.hash) ? 'guides'
-    : location.hash === '#devices' ? 'devices' : 'customers';
+    : /^#devices(?:\/|$)/.test(location.hash) ? 'devices' : 'customers';
   for (const link of document.querySelectorAll('nav a')) {
     if (link.hash === `#${route}`) {
       link.setAttribute('aria-current', 'page');
@@ -29,7 +30,7 @@ function navigate({ focus = false } = {}) {
   let match;
   let id;
   try {
-    match = /^#customers\/([^/]+)$/.exec(location.hash);
+    match = /^#(?:customers|devices)\/([^/]+)$/.exec(location.hash);
     id = match && decodeURIComponent(match[1]);
   } catch {
     match = null;
@@ -44,7 +45,9 @@ function navigate({ focus = false } = {}) {
       onQueryChange: (query) => { queries.guides = query; },
     });
   } else if (isDetail) {
-    cleanup = renderCustomerScreen(screen, { customerId: id, customerService });
+    cleanup = route === 'devices'
+      ? renderLaptopScreen(screen, { deviceId: id, laptopService, customerService })
+      : renderCustomerScreen(screen, { customerId: id, customerService });
   } else if (['', '#customers', '#devices', '#screen'].includes(location.hash)) {
     const options = {
       customerService,
@@ -56,9 +59,12 @@ function navigate({ focus = false } = {}) {
       : renderCustomersScreen(screen, options);
   } else {
     cleanup = undefined;
-    screen.innerHTML = route === 'guides'
-      ? '<section class="cb-stack"><h1>Page not found</h1><a href="#guides">Back to support guides</a></section>'
-      : '<section class="cb-stack"><h1>Page not found</h1><a href="#customers">Back to customers</a></section>';
+    screen.innerHTML = '<section class="cb-stack"><h1>Page not found</h1><a></a></section>';
+    const back = screen.querySelector('a');
+    back.href = `#${route}`;
+    back.textContent = {
+      customers: 'Back to customers', devices: 'Back to laptops', guides: 'Back to support guides',
+    }[route];
   }
   if (focus) {
     screen.focus();

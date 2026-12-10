@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const checkLaptopDetails = require('./laptop-details-screen.cjs');
 
 // Reuse the production window and API. Database changes and outages are restricted
 // to the integration runner's disposable stack; test:ui remains read-only.
@@ -143,6 +144,8 @@ async function checkLaptops({ window, run, check, waitFor, compose }) {
         `${name} laptop table remains reachable within its own scroll region`);
     }
   }
+
+  await checkLaptopDetails({ window, run, check, waitFor, search, compose, populate, storedLaptop });
 
   const raceChecks = await run(`(async () => {
     const { renderLaptopsScreen } = await import('./screens/laptops.js');
