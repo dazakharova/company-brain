@@ -73,9 +73,9 @@ body { margin: 0; }
 }
 .skip-link:focus { top: 8px; }
 #customer-results, #laptop-results { min-width: 0; }
-#customer-rows tr { cursor: pointer; }
-.cb-ui .customer-row-link { color: inherit; text-decoration: none; }
-#customer-rows tr:focus-within { background: var(--cb-color-canvas); }
+#customer-rows tr, #laptop-rows:has(.laptop-row-link) tr { cursor: pointer; }
+.cb-ui :is(.customer-row-link, .laptop-row-link) { color: inherit; text-decoration: none; }
+#customer-rows tr:focus-within, #laptop-rows tr:focus-within { background: var(--cb-color-canvas); }
 .record-screen > a { justify-self: start; }
 .record-back { gap: var(--cb-space-2); font-weight: 500; }
 .record-back svg { width: 16px; height: 16px; flex-shrink: 0; }
