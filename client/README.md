@@ -1,6 +1,6 @@
 # Company Brain desktop client
 
-Electron client built with HTML, CSS, and JavaScript. Both list screens retrieve
+Electron client built with HTML, CSS, and JavaScript. All list screens retrieve
 records from FastAPI and MariaDB:
 
 - **Customers** lists organisation names, customer IDs, support emails, and sites.
@@ -14,13 +14,18 @@ records from FastAPI and MariaDB:
   Search by full or partial device ID; other fields are not searched. Active,
   in-repair, and retired laptops all remain visible. Serial number, OS, and site
   are returned by the API but reserved for the future laptop record screen.
+- **Support guides** searches published guide titles and Markdown content through
+  FastAPI. Open a result to read its title, revision dates and formatted content;
+  **Back to search results** restores the query. Relative guide links stay in the
+  app; HTTP(S) and email links use the system browser or mail app. Missing guides,
+  broken links, empty results and API failures have explicit recovery states.
 
 Search ignores case and surrounding whitespace. Clearing restores the full list.
 Switching between screens and returning from a customer preserves each list's
 query and cancels pending requests. Browser Back/Forward and direct customer
-routes (`#customers/CUST-002`) are supported. Both views use shared design
-components, the navy navigation rail, and responsive icon navigation. Support
-guides remain disabled. Loading, no-results, empty-list, and error/retry states
+routes (`#customers/CUST-002`) are supported. All views use shared design
+components, the navy navigation rail, and responsive icon navigation.
+Loading, no-results, empty-list, and error/retry states
 are included. There is no mock data fallback.
 
 ## Setup
@@ -29,8 +34,8 @@ Requires Node.js **22.13+ (22.x) or 24+**, npm, and a graphical desktop session.
 Internet access is needed to install dependencies and download Electron.
 Start the API/database and initialise customer storage as described in the
 [root README](../README.md). AWS credentials are not required.
-To populate the laptop list, run `make db-migrate` and
-`make import ONLY="customers laptops"` from the repository root. `make seed`
+To populate the lists, run `make db-migrate` and
+`make import ONLY="customers laptops guides"` from the repository root. `make seed`
 populates only customers; it does not create laptop records.
 
 From the repository root:
@@ -53,13 +58,13 @@ Run from `client/`:
 | `npm run dev` | Launch with Developer Tools. |
 | `npm run lint` | Check JavaScript with ESLint. |
 | `npm run lint:fix` | Apply automatic lint fixes. |
-| `npm test` | Test HTTP encoding, configuration, detail validation, IPC restrictions, errors, timeouts, and cancellation. |
-| `npm run test:ui` | Test customer details/row navigation, both list searches, and associated laptops in Electron against a running, seeded API. Requires a desktop session. |
+| `npm test` | Test HTTP encoding, configuration, record validation, IPC restrictions, guide links, errors, timeouts, and cancellation. |
+| `npm run test:ui` | Test customer, laptop and guide workflows in Electron against a running API with imported samples. Requires a desktop session. |
 | `npm run test:integration` | Start a disposable FastAPI/MariaDB stack, verify the full Electron workflow and outages, then remove the stack. Requires Docker and a desktop session. |
 
 Add `-- --screenshots` to either UI command to save desktop and compact previews
-of the customer list/detail views in `test-results/customers/` and the laptop list
-in `test-results/laptops/` (ignored by Git).
+of customer views in `test-results/customers/`, laptops in `test-results/laptops/`,
+and guide search/reader views in `test-results/guides/` (ignored by Git).
 
 ## GitHub Actions
 
@@ -100,7 +105,7 @@ client/
         ├── screens/customer.js
         ├── screens/record.js # Customer detail loading, retry, and cleanup
         ├── screens/laptops.js
-        └── services/       # Cancellable customer and laptop bridge adapters
+        └── services/       # Cancellable customer, laptop and guide bridge adapters
 ```
 
 The main process and preload use CommonJS (`.cjs`); the renderer uses browser ES
@@ -209,8 +214,13 @@ empty storage/refresh, API and database outages/retry, navigation cleanup, prese
 queries, safe rendering, stale-response protection, and both window sizes.
 The sample-data directory is mounted read-only only in this test stack.
 
+Guide checks verify imported policy search, revision metadata, Markdown rendering,
+loan-policy → after-hours navigation, retained results, safe HTML/link handling,
+missing targets, API recovery and request cleanup. The disposable tests also
+exercise stored lists, heading links and the restricted external-link opener.
+
 `npm run test:ui` uses `COMPANY_BRAIN_API_URL` and expects the three development
-customers and 12 imported sample laptops; it does not stop or change that
+customers, 12 sample laptops and six published guides; it does not stop or change that
 API/database. Outage, empty-database, and storage-only-record checks run only
 through `test:integration`.
 
@@ -224,8 +234,9 @@ missing-file fallback, and loading only public client settings.
 - Context isolation and renderer sandboxing are enabled; renderer Node.js access
   is disabled.
 - The preload exposes `window.desktop.electronVersion`, customer list/get/cancel,
-  and laptop list/cancel operations. The main process validates IPC arguments and accepts
-  requests only from that window's main frame. API destinations are configured in
+  laptop list/cancel, and guide list/get/by-path/cancel/link operations. The main
+  process validates IPC arguments and accepts requests only from that window's
+  main frame. API destinations are configured in
   the main process, never supplied by renderer calls. Raw IPC and Node APIs remain
   private.
 - The content security policy in `src/renderer/index.html` restricts scripts and
@@ -234,3 +245,6 @@ missing-file fallback, and loading only public client settings.
   run in the main process, so no renderer CORS exception or broad CSP network
   permission is needed. Requests reject redirects.
 - Page navigation and popup windows are blocked by the main process.
+- Guide Markdown uses pinned Marked and DOMPurify dependencies with a formatting
+  allowlist. Scripts, active HTML and event handlers are removed. Only validated
+  HTTP(S)/mailto links can reach the system opener; guide paths go to FastAPI.
