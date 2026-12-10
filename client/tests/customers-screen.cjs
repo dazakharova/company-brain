@@ -10,6 +10,7 @@ const { app } = require('electron');
 const { createWindow } = require('../src/main/window.cjs');
 const checkCustomerDetails = require('./customer-details-screen.cjs');
 const { checkLaptops } = require('./laptops-screen.cjs');
+const { checkGuides } = require('./guides-screen.cjs');
 
 app.setPath('userData', fs.mkdtempSync(path.join(os.tmpdir(), 'company-brain-customers-')));
 const timeout = setTimeout(() => {
@@ -50,8 +51,8 @@ app.whenReady().then(async () => {
   await check(`${rows}.length >= 3`, 'actual app loads records from FastAPI');
   await check("document.querySelector('nav[aria-label=\"Main navigation\"] [aria-current=page]').getAttribute('aria-label') === 'Customers'",
     'design shell marks Customers as the active navigation item');
-  await check("document.querySelectorAll('.rail button:disabled').length === 1",
-    'navigation for screens without APIs stays disabled');
+  await check("document.querySelectorAll('.rail button:disabled').length === 0 && !!document.querySelector('nav a[href=\"#guides\"]')",
+    'navigation includes the available Support guides section');
   await run("document.querySelector('.skip-link').click()");
   await check("document.activeElement === document.querySelector('#screen')", 'skip link focuses the main content');
   await check("typeof window.require === 'undefined' && typeof window.desktop.customers.list === 'function'",
@@ -143,6 +144,7 @@ app.whenReady().then(async () => {
     }
   }
   await checkLaptops({ window, run, check, waitFor, compose });
+  await checkGuides({ window, run, check, waitFor, compose });
   const raceChecks = await run(`(async () => {
     const { renderCustomersScreen } = await import('./screens/customers.js');
     const host = document.querySelector('#screen');
