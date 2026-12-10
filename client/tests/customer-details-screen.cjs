@@ -46,6 +46,29 @@ module.exports = async function checkCustomerDetails({ window, run, check, waitF
   await check("!document.querySelector('#customer-laptops a') && document.querySelector('nav [aria-current=page]').hash === '#customers'",
     'customer details retain plain-text laptop IDs and the active Customers marker');
 
+  if (process.env.CUSTOMERS_DISPOSABLE_TEST === '1') {
+    const sectionsSettled = `['customer-agreements', 'customer-tickets'].every((id) =>
+      document.querySelector('#' + id + ' [data-role=body]').getAttribute('aria-busy') === 'false')`;
+    await waitFor(sectionsSettled);
+    // Expected "current" follows the sample dates and today's UTC date, so the check stays valid over time.
+    const today = new Date().toISOString().slice(0, 10);
+    const expectedCurrent = [['AGR-002-2026A', '2026-01-01', '2026-09-30'], ['AGR-002-2026B', '2026-10-01', '2027-09-30']]
+      .filter(([, from, until]) => from <= today && today <= until).map(([id]) => id);
+    await check(`[...document.querySelectorAll('#agreement-rows th .cb-id')].map((id) => id.textContent).join() === 'AGR-002-2026A,AGR-002-2026B'
+      && [...document.querySelectorAll('#agreement-rows .record-row--current th .cb-id')].map((id) => id.textContent).join() === ${JSON.stringify(expectedCurrent.join())}
+      && document.querySelectorAll('#agreement-rows button').length === 2`,
+    'West Quay shows both imported agreements, marks only the valid one as current, and offers each PDF');
+    await check(`[...document.querySelectorAll('#ticket-rows th .cb-id')].map((id) => id.textContent).join() === 'HD-230,HD-218,HD-214'
+      && document.querySelector('#ticket-rows tr:first-child').textContent.includes('Open')
+      && document.querySelector('#ticket-rows tr:last-child').textContent.includes('LT-1043')`,
+    'West Quay shows only its three tickets, newest first, with laptop and status');
+    // Download through the production main-process client; opening a viewer is left to the manual test.
+    const { createAgreementsClient } = require('../src/main/agreements.cjs');
+    const downloaded = await createAgreementsClient().pdf({ agreementId: 'AGR-002-2026B' });
+    const expected = fs.readFileSync(path.join(__dirname, '../../sample-data/agreements/agr-002-2026b.pdf'));
+    await check(`${downloaded.equals(expected)}`, 'agreement PDF download returns the stored file unchanged');
+  }
+
   // Both feature branches share the router and query state. Exercise the paths
   // across their screens so a merge cannot silently replace either workflow.
   const laptopSettled = "document.querySelector('#laptop-results')?.getAttribute('aria-busy') === 'false'";

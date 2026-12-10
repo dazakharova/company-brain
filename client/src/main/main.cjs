@@ -1,5 +1,5 @@
 const { app, BrowserWindow } = require('electron');
-const { createWindow } = require('./window.cjs');
+const { createWindow, pdfOpener } = require('./window.cjs');
 
 function handleStartupError(error) {
   console.error('Could not start the Company Brain client:', error);
@@ -17,6 +17,9 @@ app.whenReady().then(() => {
     }
   });
 }).catch(handleStartupError);
+
+// Remove downloaded agreement PDFs; the viewer may keep its own open copy.
+app.on('will-quit', () => pdfOpener.cleanup());
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {

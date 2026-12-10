@@ -8,6 +8,18 @@ contextBridge.exposeInMainWorld('desktop', {
     get: (id, requestId) => ipcRenderer.invoke('customers:get', id, requestId),
     cancel: (requestId) => ipcRenderer.send('customers:cancel', requestId),
   },
+  customerAgreements: {
+    get: (customerId, requestId) => ipcRenderer.invoke('customer-agreements:get', customerId, requestId),
+    cancel: (requestId) => ipcRenderer.send('customer-agreements:cancel', requestId),
+  },
+  agreementPdf: {
+    open: (agreementId, requestId) => ipcRenderer.invoke('agreement-pdf:get', agreementId, requestId),
+    cancel: (requestId) => ipcRenderer.send('agreement-pdf:cancel', requestId),
+  },
+  customerTickets: {
+    get: (customerId, requestId) => ipcRenderer.invoke('customer-tickets:get', customerId, requestId),
+    cancel: (requestId) => ipcRenderer.send('customer-tickets:cancel', requestId),
+  },
   laptops: {
     list: (query, requestId) => ipcRenderer.invoke('laptops:list', query, requestId),
     cancel: (requestId) => ipcRenderer.send('laptops:cancel', requestId),

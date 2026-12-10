@@ -1,13 +1,18 @@
-const { BrowserWindow } = require('electron');
+const { BrowserWindow, shell } = require('electron');
 const path = require('node:path');
+const { createAgreementsClient, createPdfOpener, registerAgreementsIPC } = require('./agreements.cjs');
 const { createCustomersClient, registerCustomersIPC } = require('./customers.cjs');
 const { createLaptopsClient, registerLaptopsIPC } = require('./laptops.cjs');
 const { loadClientEnvironment } = require('./environment.cjs');
+
+// One private temp folder for agreement PDFs per app session, removed on quit.
+const pdfOpener = createPdfOpener({ openPath: (file) => shell.openPath(file) });
 
 async function createWindow({ show = true } = {}) {
   loadClientEnvironment();
   const client = createCustomersClient();
   const laptopClient = createLaptopsClient();
+  const agreementsClient = createAgreementsClient();
   const window = new BrowserWindow({
     title: 'Company Brain',
     width: 1120,
@@ -32,6 +37,7 @@ async function createWindow({ show = true } = {}) {
   }
   registerCustomersIPC(window.webContents, client);
   registerLaptopsIPC(window.webContents, laptopClient);
+  registerAgreementsIPC(window.webContents, agreementsClient, pdfOpener);
 
   await window.loadFile(path.join(__dirname, '../renderer/index.html'));
 
@@ -41,4 +47,4 @@ async function createWindow({ show = true } = {}) {
   return window;
 }
 
-module.exports = { createWindow };
+module.exports = { createWindow, pdfOpener };
