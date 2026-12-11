@@ -1,5 +1,16 @@
 const CUSTOMER_FIELDS = ['customer_id', 'organisation_name', 'support_email', 'site'];
-const { apiEndpoint, getRecord, isLaptop, registerDetailIPC } = require('./records.cjs');
+const AGREEMENT_FIELDS = ['agreement_id', 'customer_id', 'title', 'support_plan'];
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const { apiEndpoint, getRecord, isLaptop, isText, isTicket, registerDetailIPC } = require('./records.cjs');
+
+
+function isAgreement(agreement, customerId) {
+  return agreement && agreement.customer_id === customerId
+    && AGREEMENT_FIELDS.every((field) => isText(agreement[field]))
+    && DATE.test(agreement.valid_from) && DATE.test(agreement.valid_until)
+    && agreement.valid_from <= agreement.valid_until
+    && typeof agreement.is_current === 'boolean';
+}
 
 function customersEndpoint(baseUrl) {
   return apiEndpoint('customers', baseUrl);
@@ -14,6 +25,17 @@ function createCustomersClient({ baseUrl, fetchImpl = fetch, timeoutMs = 10000 }
         && CUSTOMER_FIELDS.every((field) => typeof customer[field] === 'string')
         && Array.isArray(customer.laptops)
         && customer.laptops.every((laptop) => isLaptop(laptop) && laptop.customer_id === customerId),
+    }),
+    // Both return null for an unknown customer (HTTP 404), like get().
+    agreements: ({ customerId, signal }) => getRecord(endpoint, customerId, {
+      fetchImpl, timeoutMs, signal, suffix: '/agreements',
+      validate: (agreements) => Array.isArray(agreements)
+        && agreements.every((agreement) => isAgreement(agreement, customerId)),
+    }),
+    tickets: ({ customerId, signal }) => getRecord(endpoint, customerId, {
+      fetchImpl, timeoutMs, signal, suffix: '/tickets',
+      validate: (tickets) => Array.isArray(tickets)
+        && tickets.every((ticket) => isTicket(ticket, { customer_id: customerId })),
     }),
     async list({ query = '', signal } = {}) {
       const url = new URL(endpoint);
@@ -40,6 +62,10 @@ function createCustomersClient({ baseUrl, fetchImpl = fetch, timeoutMs = 10000 }
 
 function registerCustomersIPC(webContents, client = createCustomersClient()) {
   registerDetailIPC(webContents, 'customers', (id, signal) => client.get({ customerId: id, signal }));
+  registerDetailIPC(webContents, 'customer-agreements',
+    (id, signal) => client.agreements({ customerId: id, signal }));
+  registerDetailIPC(webContents, 'customer-tickets',
+    (id, signal) => client.tickets({ customerId: id, signal }));
   const requests = new Map();
   const cancelAll = () => {
     for (const controller of requests.values()) {

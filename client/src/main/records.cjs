@@ -11,15 +11,29 @@ function apiEndpoint(resource, baseUrl = process.env.COMPANY_BRAIN_API_URL ?? 'h
   return url;
 }
 
+const TICKET_FIELDS = ['ticket_id', 'customer_id', 'title', 'description'];
+const isText = (value) => typeof value === 'string' && value.length > 0;
+const isOptionalText = (value) => value === null || isText(value);
+
 function isLaptop(laptop) {
   return laptop && LAPTOP_FIELDS.every((field) => typeof laptop[field] === 'string')
     && ['active', 'in_repair', 'retired'].includes(laptop.status);
 }
 
+/** owner is the exact field the list was requested by, e.g. { device_id: 'LT-1042' }. */
+function isTicket(ticket, owner) {
+  return ticket && Object.entries(owner).every(([field, id]) => ticket[field] === id)
+    && TICKET_FIELDS.every((field) => isText(ticket[field]))
+    && isText(ticket.opened_at) && !Number.isNaN(Date.parse(ticket.opened_at))
+    && ['open', 'resolved'].includes(ticket.status)
+    && isOptionalText(ticket.device_id) && isOptionalText(ticket.resolution);
+}
+
 // null crosses the isolated bridge intact, unlike custom properties on errors.
-async function getRecord(endpoint, id, { fetchImpl, timeoutMs, signal, validate }) {
+// suffix names a fixed sub-resource such as "/tickets"; it never comes from IPC.
+async function getRecord(endpoint, id, { fetchImpl, timeoutMs, signal, validate, suffix = '' }) {
   const url = new URL(endpoint);
-  url.pathname += `/${encodeURIComponent(id)}`;
+  url.pathname += `/${encodeURIComponent(id)}${suffix}`;
   const response = await fetchImpl(url, {
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs),
     headers: { Accept: 'application/json' },
@@ -77,4 +91,4 @@ function registerDetailIPC(webContents, resource, get) {
   webContents.once('destroyed', cancelAll);
 }
 
-module.exports = { apiEndpoint, getRecord, isLaptop, registerDetailIPC };
+module.exports = { apiEndpoint, getRecord, isLaptop, isText, isTicket, registerDetailIPC };

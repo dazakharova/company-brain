@@ -30,6 +30,8 @@ services:
       DB_NAME: company_brain_client_test
       DB_USER: client_test
       DB_PASSWORD: client-test-password
+      # Agreement PDFs are served from the read-only sample data.
+      COMPANY_BRAIN_DOCUMENT_ROOT: /imports
     depends_on:
       db:
         condition: service_healthy

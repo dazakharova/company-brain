@@ -175,7 +175,8 @@ needed for Electron with ad-hoc signatures.
 After a build, `npm run test:package` inspects the actual ASAR archive and public
 certificate, launches the bundled executable from outside the repository with
 an isolated temporary profile, and tests startup configuration, customers,
-laptop searches/details/owners, Markdown guides and API outage/retry. Fixture
+agreements, customer/laptop tickets, PDF download/retry, laptop searches/details/owners,
+Markdown guides and API outage/retry. Fixture
 checks use the launch-time API override; `--deployed` removes that override and
 uses the built-in HTTPS default. Both modes verify that the removed settings
 screen/bridge are absent and legacy saved configuration is ignored after restart.
@@ -183,6 +184,15 @@ Its fixture records and automation tools are not included in the application.
 Screenshots are saved in `client/test-results/packaged/`. The external test runner
 enables a local Chromium debugging port only for its child process; normal app
 startup does not enable one.
+
+PDF checks click the actual agreement button, verify a valid downloaded PDF in an
+isolated temporary directory, and attempt to open it in the system PDF viewer.
+They may briefly open that viewer. Fixture checks also compare the exact bytes
+and prove a failed download can be retried through the configured reverse-proxy
+prefix. A host without a PDF association may show the app's recoverable viewer
+error; add `--require-pdf-viewer` on a desktop test machine to require a successful
+handoff. All client adapters, including `createAgreementsClient`, receive the same
+API URL and certificate-aware fetch options in `window.cjs`.
 
 Additional commands, from `client/`:
 
@@ -196,12 +206,16 @@ npm run test:backend
 # Test the built app's main workflows against the deployed HTTPS backend:
 npm run test:package -- --deployed
 
+# Also require the actual system viewer to accept the downloaded agreement:
+npm run test:package -- --deployed --require-pdf-viewer
+
 # Existing complete source UI/database integration suite (Docker required):
 npm run test:integration
 ```
 
-The deployed checks require reachable, healthy services and populated customers,
-laptops and published guides. They do not alter backend data. Local fixture checks
+The deployed checks require reachable, healthy services and imported customers,
+agreements, PDFs, tickets, laptops (including LT-1042 with tickets) and published
+guides. They do not alter backend data. Local fixture checks
 do not establish real-backend compatibility, so keep both results in the verification record.
 
 ## Verification record
@@ -212,17 +226,18 @@ launched locally does not exercise Finder quarantine/Gatekeeper or SmartScreen.
 
 | Environment | Result for 0.1.0 |
 | --- | --- |
-| macOS 26.6.2, build 25G83, arm64 (local machine), 2026-12-11 | Rebuilt DMG/ZIP without the configuration screen; deep/strict `codesign` verification passed. Packaged fixture/deployed-HTTPS workflows, startup API override, restart and ignored legacy configuration passed. User confirmed the initial DMG installed and launched successfully; the revised DMG still needs a manual installation check. |
+| macOS 26.6.2, build 25G83, arm64 (local machine), 2026-12-11 | Rebuilt DMG/ZIP after merging main's agreements/tickets features; deep/strict `codesign` verification passed. Packaged fixture/deployed-HTTPS workflows, agreements, customer/laptop tickets, PDF download/retry and system viewer handoff passed with `--require-pdf-viewer`. Startup API override, restart and ignored legacy configuration passed. User confirmed an earlier DMG installed and launched successfully; the revised DMG still needs a manual installation check. |
 | Windows x64 cross-build on the same Mac, 2026-12-11 | EXE installer and ZIP build passed. ASAR contents, production dependencies, certificate and name/version inspected; executable confirmed x86-64. Not executed on Windows. |
 | Teammate's macOS 27.2.1, Apple Silicon | Planned; OS version supplied by teammate. Package installation and workflows still need verification there. |
 | Windows 11 x64 | Planned; record `winver` version/build and test results on a Windows 11 PC/VM. |
 | macOS 13.0 minimum | Declared runtime minimum; not tested on that OS. |
 | GitHub macOS 15 arm64 / Windows Server 2025 x64 | Workflow configured; results pending a remote run. |
 
-Also passed on the local Mac on 2026-12-11: lint, all 20 unit/HTTP tests,
+Also passed on the local Mac on 2026-12-11: lint, all 31 unit/HTTP tests,
 the existing disposable Docker/Electron full-stack integration suite, and the
 read-only Electron deployed TLS checks (`health`, `health/db`, customers, laptops,
-guides). Plain Node fetch without the bundled trust anchor rejected the self-signed
+guides, customer agreements/tickets, laptop tickets and agreement PDF download).
+Plain Node fetch without the bundled trust anchor rejected the self-signed
 connection as expected. `npm audit --omit=dev` reported zero vulnerabilities;
 the stable build toolchain has 12 development-only findings (11 moderate, one high).
 
@@ -232,9 +247,11 @@ Manual checklist for each target OS:
    without Node/npm/Docker or a source checkout. Record first-launch prompts.
 2. Launch from Finder/Start menu and confirm only Customers, Devices and Support
    guides appear in the navigation. Record the version from the package filename.
-3. With the default backend, search customers and open a customer record; search
-   laptops, open details and follow the owning-customer link; search/open a support
-   guide and verify formatted content and navigation back to results.
+3. With the default backend, search customers and open a customer record. Check
+   its agreements/tickets, click **Open PDF** and confirm the system viewer displays
+   the agreement. Search laptops, open details, check laptop tickets and follow
+   the owning-customer link. Search/open a support guide and verify formatted
+   content and navigation back to results.
 4. If testing an alternate API, quit and launch with `COMPANY_BRAIN_API_URL`, then
    verify it is used. Quit, clear that variable and reopen to use the deployed default.
 5. Test an unreachable API override, confirm error/retry rather than a blank window,

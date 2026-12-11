@@ -1,5 +1,6 @@
 import { renderCustomersScreen } from './screens/customers.js';
 import { createCustomersService } from './services/customers.js';
+import { createCustomerRecordsService } from './services/customer-records.js';
 import { renderCustomerScreen } from './screens/customer.js';
 import { renderLaptopsScreen } from './screens/laptops.js';
 import { createLaptopsService } from './services/laptops.js';
@@ -11,6 +12,7 @@ import { parseGuideRoute } from './guide-links.js';
 
 const screen = document.querySelector('#screen');
 const customerService = createCustomersService();
+const customerRecordsService = createCustomerRecordsService();
 const laptopService = createLaptopsService();
 const guideService = createGuidesService();
 const queries = { customers: '', devices: '', guides: '' };
@@ -47,7 +49,7 @@ function navigate({ focus = false } = {}) {
   } else if (isDetail) {
     cleanup = route === 'devices'
       ? renderLaptopScreen(screen, { deviceId: id, laptopService, customerService })
-      : renderCustomerScreen(screen, { customerId: id, customerService });
+      : renderCustomerScreen(screen, { customerId: id, customerService, customerRecordsService });
   } else if (['', '#customers', '#devices', '#screen'].includes(location.hash)) {
     const options = {
       customerService,

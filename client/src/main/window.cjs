@@ -1,11 +1,15 @@
 const { app, BrowserWindow, shell } = require('electron');
 const path = require('node:path');
+const { createAgreementsClient, createPdfOpener, registerAgreementsIPC } = require('./agreements.cjs');
 const { createCustomersClient, registerCustomersIPC } = require('./customers.cjs');
 const { createLaptopsClient, registerLaptopsIPC } = require('./laptops.cjs');
 const { loadClientEnvironment } = require('./environment.cjs');
 const { createGuidesClient, registerGuidesIPC } = require('./guides.cjs');
 const { registerExternalLinksIPC } = require('./external-links.cjs');
 const { backendApiUrl, createBackendTransport } = require('./backend.cjs');
+
+// One private temp folder for agreement PDFs per app session, removed on quit.
+const pdfOpener = createPdfOpener({ openPath: (file) => shell.openPath(file) });
 
 async function createWindow({ show = true } = {}) {
   if (!app.isPackaged) { loadClientEnvironment(); }
@@ -40,8 +44,10 @@ async function createWindow({ show = true } = {}) {
   }
   registerCustomersIPC(window.webContents, createCustomersClient(options));
   registerLaptopsIPC(window.webContents, createLaptopsClient(options));
+  registerAgreementsIPC(window.webContents, createAgreementsClient(options), pdfOpener);
   registerGuidesIPC(window.webContents, createGuidesClient(options));
-  window.webContents.once('destroyed', () => { transport.close().catch(console.error); });
+  // The window owns this transport; IPC adapters cancel requests on destruction.
+  window.once('closed', () => { transport.close().catch(console.error); });
   registerExternalLinksIPC(window.webContents, (url) => shell.openExternal(url));
 
   await window.loadFile(path.join(__dirname, '../renderer/index.html'));
@@ -52,4 +58,4 @@ async function createWindow({ show = true } = {}) {
   return window;
 }
 
-module.exports = { createWindow };
+module.exports = { createWindow, pdfOpener };

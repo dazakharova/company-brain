@@ -127,3 +127,74 @@ test('laptop detail IPC validates frames and arguments, sanitizes errors, and ca
   finish(null);
   await destroyed;
 });
+
+const ticket = {
+  ticket_id: 'HD-230', customer_id: 'CUST-002', device_id: 'LT-1042', opened_at: '2026-11-20T15:30:00Z',
+  title: 'Laptop fails on Friday evening', description: 'x', status: 'open', resolution: null,
+};
+
+test('laptop tickets use the encoded sub-resource, map 404 to null, and accept only this laptop’s tickets', async (t) => {
+  let status = 200;
+  let body = [ticket];
+  const received = [];
+  const server = createServer((request, response) => {
+    received.push(request.url);
+    response.writeHead(status, { 'Content-Type': 'application/json', Location: '/elsewhere' });
+    response.end(typeof body === 'string' ? body : JSON.stringify(body));
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => { server.closeAllConnections(); server.close(); });
+  const client = createLaptopsClient({ baseUrl: `http://127.0.0.1:${server.address().port}/api/` });
+  assert.deepEqual(await client.tickets({ deviceId: 'LT-1042' }), [ticket]);
+  assert.equal(received.at(-1), '/api/laptops/LT-1042/tickets');
+  const id = ' Öst & %_+?#/ ';
+  body = [];
+  assert.deepEqual(await client.tickets({ deviceId: id }), []);
+  assert.equal(received.at(-1), `/api/laptops/${encodeURIComponent(id)}/tickets`);
+  status = 404;
+  assert.equal(await client.tickets({ deviceId: 'unknown' }), null);
+  for (status of [302, 500]) {
+    await assert.rejects(client.tickets({ deviceId: 'LT-1042' }));
+  }
+  status = 200;
+  for (body of [null, {}, 'invalid json', [{ ...ticket, device_id: 'LT-1043' }], [{ ...ticket, device_id: null }],
+    [{ ...ticket, status: 'closed' }], [{ ...ticket, opened_at: 'yesterday' }], [{ ...ticket, title: '' }]]) {
+    await assert.rejects(client.tickets({ deviceId: 'LT-1042' }));
+  }
+});
+
+test('laptop ticket IPC and service use their own channel and cancel separately', async () => {
+  const webContents = new EventEmitter();
+  const handlers = new Map();
+  webContents.mainFrame = {};
+  webContents.ipc = new EventEmitter();
+  webContents.ipc.handle = (name, handler) => handlers.set(name, handler);
+  registerLaptopsIPC(webContents, {
+    tickets: async ({ deviceId }) => {
+      if (deviceId === 'error') { throw new Error('db password'); }
+      return [ticket];
+    },
+  });
+  const event = { senderFrame: webContents.mainFrame };
+  assert.deepEqual(await handlers.get('laptop-tickets:get')(event, 'LT-1042', 1), [ticket]);
+  await assert.rejects(handlers.get('laptop-tickets:get')(event, 'error', 2), /^Error: Unable to load record$/);
+  await assert.rejects(handlers.get('laptop-tickets:get')({ senderFrame: {} }, 'LT-1042', 3), /Invalid detail request/);
+
+  const calls = [];
+  const cancelled = [];
+  let finish;
+  const service = createLaptopsService({ cancel: () => cancelled.push('laptops') }, {
+    get: (id, requestId) => { calls.push({ id, requestId }); return new Promise((resolve) => { finish = resolve; }); },
+    cancel: (requestId) => cancelled.push(requestId),
+  });
+  const done = service.tickets({ deviceId: ' LT-1042 ' });
+  finish([ticket]);
+  assert.deepEqual(await done, [ticket]);
+  const controller = new AbortController();
+  const pending = service.tickets({ deviceId: 'LT-1042', signal: controller.signal });
+  controller.abort();
+  finish([]);
+  await assert.rejects(pending, { name: 'AbortError' });
+  assert.deepEqual(calls.map(({ id }) => id), [' LT-1042 ', 'LT-1042']);
+  assert.deepEqual(cancelled, [calls[1].requestId]);
+});
