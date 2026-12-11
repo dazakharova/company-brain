@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { mkdtemp, readFile, readdir, rm, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -11,7 +12,7 @@ import { agreementValidity } from '../src/renderer/screens/customer.js';
 
 const require = createRequire(import.meta.url);
 const { createCustomersClient, registerCustomersIPC } = require('../src/main/customers.cjs');
-const { createAgreementsClient, createPdfOpener, registerAgreementsIPC } = require('../src/main/agreements.cjs');
+const { createAgreementsClient, createPdfOpener, pdfFileName, registerAgreementsIPC } = require('../src/main/agreements.cjs');
 
 const agreement = {
   agreement_id: 'AGR-002-2026B', customer_id: 'CUST-002', title: 'Premium IT support',
@@ -115,7 +116,9 @@ test('agreement PDF download accepts only a real PDF from the configured API wit
     { name: 'TimeoutError' });
 });
 
-test('PDF opener writes private temporary files named only by safe IDs and removes them on cleanup', async (t) => {
+const shortHash = (id) => createHash('sha256').update(id, 'utf8').digest('hex').slice(0, 8);
+
+test('PDF opener writes private temporary files and removes them on cleanup', async (t) => {
   const tempRoot = await mkdtemp(path.join(os.tmpdir(), 'company-brain-opener-test-'));
   t.after(() => rm(tempRoot, { recursive: true, force: true }));
   const opened = [];
@@ -124,7 +127,7 @@ test('PDF opener writes private temporary files named only by safe IDs and remov
   await opener.open('AGR-002-2026B', pdf);
   const [folder] = await readdir(tempRoot);
   const directory = path.join(tempRoot, folder);
-  assert.equal(opened[0], path.join(directory, 'AGR-002-2026B.pdf'));
+  assert.equal(opened[0], path.join(directory, `agreement-AGR-002-2026B-${shortHash('AGR-002-2026B')}.pdf`));
   assert.deepEqual(await readFile(opened[0]), pdf);
   if (process.platform !== 'win32') {
     assert.equal((await stat(directory)).mode & 0o777, 0o700);
@@ -132,15 +135,47 @@ test('PDF opener writes private temporary files named only by safe IDs and remov
   }
   await opener.open('AGR-002-2026B', pdf);
   assert.deepEqual(await readdir(tempRoot), [folder], 'one folder per session, reused');
-  for (const id of ['../AGR', '.hidden', 'a/b', 'a\\b', '', 'x'.repeat(65), 'AGR 1']) {
-    await assert.rejects(opener.open(id, pdf), /file name/);
-  }
-  assert.equal(opened.length, 2);
   viewerError = 'No application knows how to open this file';
   await assert.rejects(opener.open('AGR-001-2026', pdf), /PDF viewer/);
   opener.cleanup();
   assert.deepEqual(await readdir(tempRoot), []);
   opener.cleanup();
+});
+
+test('PDF file names are readable, unique per ID, and cannot leave the temporary folder', () => {
+  assert.equal(pdfFileName('AGR 2026'), `agreement-AGR_2026-${shortHash('AGR 2026')}.pdf`);
+  assert.equal(pdfFileName('AGR-Östergård-1'), `agreement-AGR-_sterg_rd-1-${shortHash('AGR-Östergård-1')}.pdf`);
+  // Same readable part, different IDs: the hash keeps the files apart.
+  assert.notEqual(pdfFileName('AGR 2026'), pdfFileName('AGR_2026'));
+  assert.notEqual(pdfFileName('AGR-Ö'), pdfFileName('AGR-Ä'));
+  const long = pdfFileName('x'.repeat(64));
+  assert.equal(long, `agreement-${'x'.repeat(40)}-${shortHash('x'.repeat(64))}.pdf`);
+  for (const id of ['../AGR', '..', '.hidden', 'a/b', 'a\\b', 'C:\\x', 'a\u0000b', '😀 emoji']) {
+    const name = pdfFileName(id);
+    assert.match(name, /^agreement-[A-Za-z0-9._-]{1,40}-[0-9a-f]{8}\.pdf$/, id);
+    assert.equal(path.basename(name), name, id);
+  }
+});
+
+test('agreement IDs with spaces and umlauts open their PDF with the original ID in the API request', async (t) => {
+  const { received, baseUrl } = await startServer(t,
+    (_request, response) => response.writeHead(200, { 'Content-Type': 'application/pdf' }).end(pdf));
+  const tempRoot = await mkdtemp(path.join(os.tmpdir(), 'company-brain-opener-test-'));
+  t.after(() => rm(tempRoot, { recursive: true, force: true }));
+  const opened = [];
+  const opener = createPdfOpener({ tempRoot, openPath: async (file) => { opened.push(file); return ''; } });
+  t.after(() => opener.cleanup());
+  const { webContents, handlers, event } = fakeWebContents();
+  registerAgreementsIPC(webContents, createAgreementsClient({ baseUrl }), opener);
+  const open = handlers.get('agreement-pdf:get');
+  assert.equal(await open(event, 'AGR 2026', 1), true);
+  assert.equal(await open(event, 'AGR-Östergård-1', 2), true);
+  assert.deepEqual(received, ['/api/agreements/AGR%202026/pdf',
+    `/api/agreements/${encodeURIComponent('AGR-Östergård-1')}/pdf`]);
+  assert.deepEqual(opened.map((file) => path.basename(file)), [pdfFileName('AGR 2026'), pdfFileName('AGR-Östergård-1')]);
+  for (const file of opened) {
+    assert.deepEqual(await readFile(file), pdf);
+  }
 });
 
 test('agreement PDF IPC validates requests, opens only downloaded files, and conceals failures', async () => {

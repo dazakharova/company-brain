@@ -281,9 +281,12 @@ missing-file fallback, and loading only public client settings.
   builds `GET /agreements/{agreement_id}/pdf` from `COMPANY_BRAIN_API_URL`,
   rejects redirects, and accepts only `application/pdf` responses that start
   with `%PDF-` and are at most 20 MB. It writes the file to a private temporary
-  folder (mode 0700, file 0600) named only from the agreement ID (letters,
-  digits, `.`, `_`, `-`) and opens it with `shell.openPath`, so the PDF is
-  parsed by the system viewer, not by the app. The folder is removed when the
+  folder (mode 0700, file 0600). The file name does not trust the ID:
+  `agreement-<ID with everything except letters, digits, ., _, - replaced by _,
+  at most 40 characters>-<first 8 hex characters of SHA-256 of the original
+  ID>.pdf`, so IDs with spaces or umlauts still open and similar IDs never share
+  a file. The API request keeps the original ID. The app opens the file with
+  `shell.openPath`, so the PDF is parsed by the system viewer, not by the app. The folder is removed when the
   app quits; a viewer that is still open keeps its own copy. The renderer only
   learns whether opening succeeded.
 - Guide Markdown uses pinned Marked and DOMPurify dependencies with a formatting

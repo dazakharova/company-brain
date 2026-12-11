@@ -1,3 +1,4 @@
+const { createHash } = require('node:crypto');
 const { rmSync } = require('node:fs');
 const { mkdtemp, writeFile } = require('node:fs/promises');
 const os = require('node:os');
@@ -5,8 +6,20 @@ const path = require('node:path');
 const { apiEndpoint, registerDetailIPC } = require('./records.cjs');
 
 const MAX_PDF_BYTES = 20 * 1024 * 1024;
-// Agreement IDs become file names, so only plain, non-hidden names are allowed.
-const FILE_SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+const READABLE_ID_LENGTH = 40;
+
+/**
+ * Builds the temporary file name from the agreement ID without trusting it:
+ * a fixed prefix, the ID with every other character than A-Z a-z 0-9 . _ -
+ * replaced by "_" (shortened, for the viewer's title bar), and a SHA-256 prefix
+ * of the original ID so that IDs like "AGR 2026" and "AGR_2026" stay distinct.
+ * The result never contains a path separator and never starts with a dot.
+ */
+function pdfFileName(agreementId) {
+  const readable = agreementId.replace(/[^A-Za-z0-9._-]/gu, '_').slice(0, READABLE_ID_LENGTH);
+  const hash = createHash('sha256').update(agreementId, 'utf8').digest('hex').slice(0, 8);
+  return `agreement-${readable}-${hash}.pdf`;
+}
 
 async function readLimited(body, maxBytes) {
   const chunks = [];
@@ -61,12 +74,9 @@ function createPdfOpener({ openPath, tempRoot = os.tmpdir() }) {
   let created;
   return {
     async open(agreementId, bytes) {
-      if (!FILE_SAFE_ID.test(agreementId)) {
-        throw new Error('Agreement ID cannot be used as a file name');
-      }
       // mkdtemp creates the folder with mode 0700: only this user can enter it.
       directory ??= mkdtemp(path.join(tempRoot, 'company-brain-pdf-')).then((value) => { created = value; return value; });
-      const file = path.join(await directory, `${agreementId}.pdf`);
+      const file = path.join(await directory, pdfFileName(agreementId));
       await writeFile(file, bytes, { mode: 0o600 });
       const error = await openPath(file);
       if (error) {
@@ -93,4 +103,4 @@ function registerAgreementsIPC(webContents, client, opener) {
   });
 }
 
-module.exports = { MAX_PDF_BYTES, createAgreementsClient, createPdfOpener, registerAgreementsIPC };
+module.exports = { MAX_PDF_BYTES, createAgreementsClient, createPdfOpener, pdfFileName, registerAgreementsIPC };
