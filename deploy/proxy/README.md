@@ -1,6 +1,6 @@
 # Proxy LXC (Nginx, HTTPS)
 
-Setup of the reverse proxy for issue #25. The full deployment guide follows in #26.
+Setup of the reverse proxy for issue #25. How the three containers fit together is described in [Deployment and operation](../../docs/deployment.md).
 
 | | |
 |---|---|
