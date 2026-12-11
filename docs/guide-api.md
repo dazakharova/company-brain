@@ -6,9 +6,12 @@
 | `GET /guides/GUIDE-101` | Retrieve metadata and `content_markdown` |
 | `GET /guides/by-path?source_path=guides/current/after-hours-support.md` | Retrieve by exact stored source path |
 
-All endpoints read MariaDB. Search is a case-insensitive literal substring match;
-surrounding whitespace is ignored, and `%`, `_` and SQL syntax have no special
-meaning. An omitted or blank query lists all eligible guides; no matches returns `[]`.
+All endpoints read MariaDB. Search is a case-insensitive substring match in titles
+and Markdown bodies. Each hyphen (`-`) is treated as a space in both the query and
+the searched text, so `after hours` and `after-hours` return the same results.
+Stored titles and bodies are returned unchanged. Surrounding query whitespace is
+ignored; other characters, including `%`, `_` and SQL syntax, are matched literally.
+An omitted or blank query lists all eligible guides; no matches returns `[]`.
 IDs and source paths are case-sensitive and are not trimmed. URL-encode parameters.
 
 Every endpoint accepts optional **`on_date=YYYY-MM-DD`**, defaulting to **today's UTC
@@ -44,6 +47,9 @@ make db-migrate
 make import ONLY=guides
 curl 'http://localhost:8000/guides?query=Office%20B&on_date=2026-11-20'
 curl 'http://localhost:8000/guides/GUIDE-101?on_date=2026-11-20'
+# Both searches return GUIDE-101, GUIDE-103 and GUIDE-105 (which links to the procedure).
+curl 'http://localhost:8000/guides?query=after%20hours&on_date=2026-11-20'
+curl 'http://localhost:8000/guides?query=after-hours&on_date=2026-11-20'
 ```
 
 Run `make backend-check` and `make backend-test`. The isolated MariaDB/API suite

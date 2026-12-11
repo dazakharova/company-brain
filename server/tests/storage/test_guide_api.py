@@ -149,13 +149,42 @@ class GuideAPITests(unittest.TestCase):
         for query in ("", "   "):
             self.assertEqual(len(self.get("/guides", query=query)[1]), 3)
 
+    def test_search_treats_hyphens_and_spaces_equally_in_titles_and_bodies(self):
+        records = [
+            self.insert_guide(guide_id="A", title="After-hours support"),
+            self.insert_guide(guide_id="B", title="After hours support"),
+            self.insert_guide(guide_id="C", content_markdown="Follow the after-hours procedure."),
+            self.insert_guide(guide_id="D", content_markdown="Follow the after hours procedure."),
+        ]
+        self.insert_guide(guide_id="OTHER", title="Afterhours support")
+        expected = [self.metadata(record) for record in records]
+        for query in ("after hours", "after-hours", "  AfTeR HoUrS  ", "  AfTeR-HoUrS  "):
+            with self.subTest(query=query):
+                self.assertEqual(self.get("/guides", query=query), (200, expected))
+        # Normalization is for matching only; stored titles and bodies remain intact.
+        for record in records:
+            self.assertEqual(self.details(record["guide_id"]), (200, record))
+
+    def test_after_hours_sample_search_returns_same_guides_for_spaces_and_hyphens(self):
+        self.populate()
+        for query in ("after hours", "after-hours"):
+            with self.subTest(query=query):
+                status, rows = self.get("/guides", query=query, on_date="2026-11-20")
+                self.assertEqual(status, 200)
+                self.assertEqual(
+                    [row["guide_id"] for row in rows], ["GUIDE-101", "GUIDE-103", "GUIDE-105"]
+                )
+
     def test_search_treats_wildcards_quotes_unicode_and_injection_as_literal_text(self):
         self.insert_guide(guide_id="OTHER", title="Unrelated title")
-        for index, term in enumerate(("100%", "a_b", "a!b", "a\\b", "' OR 1=1 --", "Ö 🏝")):
+        terms = ("100%", "a_b", "a!b", "a\\b", "' OR 1=1 --", "Ö 🏝", "100%-ready_!")
+        for index, term in enumerate(terms):
             record = self.insert_guide(guide_id=f"LITERAL-{index}", title=f"Contains {term} here")
-            self.assertEqual(
-                self.get("/guides", query=term.lower()), (200, [self.metadata(record)])
-            )
+            for query in (term.lower(), term.lower().replace("-", " ")):
+                with self.subTest(query=query):
+                    self.assertEqual(
+                        self.get("/guides", query=query), (200, [self.metadata(record)])
+                    )
 
     def test_ineligible_revisions_do_not_leak_into_search(self):
         for index, updates in enumerate(
