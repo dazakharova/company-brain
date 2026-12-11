@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
-import { mkdtempSync, readFileSync, writeFileSync, readdirSync, rmSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, readdirSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { chromium } from 'playwright-core';
+import { removePackageTestDirectory } from './helpers/package-cleanup.mjs';
 
 const require = createRequire(import.meta.url);
 const { inspectPackage } = require('../scripts/inspect-package.cjs');
@@ -203,5 +204,5 @@ try {
   await stop();
   server.closeAllConnections();
   await new Promise((resolve) => server.close(resolve));
-  rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  await removePackageTestDirectory(profile);
 }

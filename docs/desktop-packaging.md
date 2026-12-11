@@ -194,6 +194,12 @@ error; add `--require-pdf-viewer` on a desktop test machine to require a success
 handoff. All client adapters, including `createAgreementsClient`, receive the same
 API URL and certificate-aware fetch options in `window.cjs`.
 
+After the app stops, temporary profile removal uses bounded asynchronous retries.
+On Windows, a helper or external viewer may still hold a temporary file open.
+If removal remains blocked by `EBUSY`, `EPERM` or `ENOTEMPTY`, the test logs the
+retained directory for manual/runner cleanup without failing successful application
+checks. Assertion failures and unexpected filesystem errors still fail the job.
+
 Additional commands, from `client/`:
 
 ```sh
@@ -233,7 +239,7 @@ launched locally does not exercise Finder quarantine/Gatekeeper or SmartScreen.
 | macOS 13.0 minimum | Declared runtime minimum; not tested on that OS. |
 | GitHub macOS 15 arm64 / Windows Server 2025 x64 | Workflow configured; results pending a remote run. |
 
-Also passed on the local Mac on 2026-12-11: lint, all 31 unit/HTTP tests,
+Also passed on the local Mac on 2026-12-11: lint, all 35 unit/HTTP tests,
 the existing disposable Docker/Electron full-stack integration suite, and the
 read-only Electron deployed TLS checks (`health`, `health/db`, customers, laptops,
 guides, customer agreements/tickets, laptop tickets and agreement PDF download).
