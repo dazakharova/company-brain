@@ -9,10 +9,11 @@ Setup of the database container for issue #23. How the three containers fit toge
 | Database | `company_brain` (utf8mb4) |
 | Application account | `company_brain_app@10.0.3.102` (API container only) |
 | Port | 3306, internal network only (not forwarded to the internet) |
+| Disabled on purpose | Apache with phpMyAdmin from the template (see [Web server from the template](#web-server-from-the-template)) |
 
 ## Files
 
-- `60-company-brain.cnf`: copied to `/etc/mysql/mariadb.conf.d/`. MariaDB listens on `127.0.0.1` (local admin, phpMyAdmin) and `10.0.3.103` (internal network). The Debian default `50-server.cnf` stays unchanged; files are read in name order, so `60-…` wins.
+- `60-company-brain.cnf`: copied to `/etc/mysql/mariadb.conf.d/`. MariaDB listens on `127.0.0.1` (local admin) and `10.0.3.103` (internal network). The Debian default `50-server.cnf` stays unchanged; files are read in name order, so `60-…` wins.
 - `create-app-user.sql`: creates the database and the application account. It contains the placeholder `__APP_PASSWORD__`, never a real password.
 
 ## Privileges
@@ -69,7 +70,27 @@ mariadb -h 10.0.3.103 -u company_brain_app -p company_brain -e "SELECT CURRENT_U
 
 Expected: `company_brain_app@10.0.3.102` and the grants listed above. The same command from the proxy container fails with error 1130. From outside the school network, port 3306 is not reachable.
 
+## Web server from the template
+
+The school template also runs Apache with phpMyAdmin on port 80, which the school forwards to `vamk.net:33003`. The project does not use it: the API connects to MariaDB directly, and admin work happens over SSH. It is switched off so that no database login page is reachable from the internet over plain HTTP.
+
+```bash
+systemctl disable --now apache2 apache-htcacheclean   # MariaDB stays running
+rm /var/www/html/index.php                            # template welcome page
+```
+
+`apache-htcacheclean` only cleans Apache's cache and is useless without Apache. The packages (`apache2`, `php8.4`, `phpmyadmin`) are still installed; only the services are off.
+
+Check:
+
+```bash
+systemctl is-active apache2 mariadb        # inactive, active
+ss -tlnp | grep -E ':(80|3306) '           # only 127.0.0.1:3306 and 10.0.3.103:3306
+curl -sS -m 5 http://vamk.net:33003/       # from outside: connection refused
+```
+
 ## Notes
 
 - Verified on 2026-12-01: from the API container `CURRENT_USER()` returns `company_brain_app@10.0.3.102` and `SHOW GRANTS` lists exactly `SELECT, INSERT, UPDATE, CREATE ON company_brain.*` (plus the default `USAGE ON *.*`). The proxy container is rejected with error 1130.
 - The MariaDB 11.8 command line client uses TLS by default. Without a password it rejects the server's self-signed certificate; with the password login it connects without extra flags. PyMySQL in the backend connects without TLS unless configured. Traffic stays on the internal network; whether to enable TLS is open for #24.
+- Disabled on 2026-12-11: `apache2` and `apache-htcacheclean` are inactive and disabled, nothing listens on port 80, `vamk.net:33003` refuses connections. MariaDB stays active on `10.0.3.103:3306`, and `/health/db` through the proxy returns ok. The template's `info.php` was moved out of the web root on 2026-12-04 and `index.php` was deleted on 2026-12-11; only the `phpmyadmin` symlink is left in `/var/www/html`. Not yet checked after a reboot.
