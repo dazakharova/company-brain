@@ -1,10 +1,13 @@
 import { guideRoute } from '../guide-links.js';
 
 export function revisionText(guide) {
-  return `Revision ${guide.version} · Effective ${guide.effective_from}${guide.effective_until ? ` to ${guide.effective_until}` : ''}${guide.updated ? ` · Updated ${guide.updated}` : ''}`;
+  return `Revision ${guide.version} · Effective ${guide.effective_from}${guide.effective_until ? ` to ${guide.effective_until}` : ''}${guide.updated ? ` · Updated ${guide.updated}` : ''}${guide.status === 'archived' ? ' · Archived' : ''}`;
 }
 
-export function renderGuidesScreen(container, { guideService, initialQuery = '', onQueryChange = () => {} }) {
+export function renderGuidesScreen(container, {
+  guideService, initialQuery = '', initialDate = new Date().toISOString().slice(0, 10),
+  onQueryChange = () => {}, onDateChange = () => {},
+}) {
   container.innerHTML = `
     <section class="guides-screen cb-stack" aria-labelledby="guides-title">
       <h1 id="guides-title">Support guides</h1>
@@ -13,6 +16,12 @@ export function renderGuidesScreen(container, { guideService, initialQuery = '',
         <input id="guide-search" class="cb-input" type="search" placeholder="Search guide titles and content" autocomplete="off">
         <button id="guide-clear" class="cb-search-clear" type="button" aria-label="Clear search" hidden>&times;</button>
       </form>
+      <div class="guide-date-filter">
+        <label for="guide-date">Effective on (UTC)</label>
+        <input id="guide-date" class="cb-input" type="date" min="0001-01-01" max="9999-12-31" required>
+        <button id="guide-today" class="cb-button" type="button">Today</button>
+      </div>
+      <p class="cb-muted">Past dates include archived guidance. Drafts are excluded.</p>
       <p id="guide-status" role="status" aria-live="polite" aria-atomic="true" class="cb-muted"></p>
       <div id="guide-results" aria-busy="true">
         <ul id="guide-list" class="guide-list" hidden></ul>
@@ -25,6 +34,7 @@ export function renderGuidesScreen(container, { guideService, initialQuery = '',
     </section>`;
   const find = (selector) => container.querySelector(selector);
   const input = find('input');
+  const dateInput = find('#guide-date');
   const clear = find('#guide-clear');
   const results = find('#guide-results');
   const list = find('#guide-list');
@@ -39,6 +49,7 @@ export function renderGuidesScreen(container, { guideService, initialQuery = '',
   let requestId = 0;
   let disposed = false;
   input.value = initialQuery;
+  dateInput.value = initialDate;
 
   function showState(text, { loading = false, failed = false, button = '' } = {}) {
     list.hidden = true;
@@ -61,15 +72,19 @@ export function renderGuidesScreen(container, { guideService, initialQuery = '',
     controller?.abort();
     controller = new AbortController();
     const id = ++requestId;
+    if (!dateInput.value) { dateInput.value = new Date().toISOString().slice(0, 10); }
+    if (!dateInput.reportValidity()) { return; }
+    const onDate = dateInput.value;
+    onDateChange(onDate);
     const query = input.value.trim();
     onQueryChange(input.value);
     loading();
     try {
-      const guides = await guideService.list({ query, signal: controller.signal });
+      const guides = await guideService.list({ query, onDate, signal: controller.signal });
       if (disposed || id !== requestId) { return; }
-      status.textContent = `${guides.length} guide${guides.length === 1 ? '' : 's'}${query ? ` found for “${query}”` : ''}`;
+      status.textContent = `${guides.length} guide${guides.length === 1 ? '' : 's'}${query ? ` found for “${query}”` : ''} · Effective on ${onDate}`;
       if (!guides.length) {
-        showState(query ? 'No matching guides' : 'No published guides available', { button: query ? 'Clear search' : 'Refresh' });
+        showState(query ? 'No matching guides' : 'No guides effective on this date', { button: query ? 'Clear search' : 'Refresh' });
         return;
       }
       for (const guide of guides) {
@@ -105,6 +120,11 @@ export function renderGuidesScreen(container, { guideService, initialQuery = '',
     requestId += 1;
     loading();
     timer = setTimeout(load, 250);
+  }, options);
+  dateInput.addEventListener('change', load, options);
+  find('#guide-today').addEventListener('click', () => {
+    dateInput.value = new Date().toISOString().slice(0, 10);
+    load();
   }, options);
   clear.addEventListener('click', clearSearch, options);
   action.addEventListener('click', () => action.textContent === 'Clear search' ? clearSearch() : load(), options);

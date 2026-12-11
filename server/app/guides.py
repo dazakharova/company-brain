@@ -1,6 +1,6 @@
-"""Published guide metadata, Markdown and date-filtered MariaDB reads."""
+"""Effective guide metadata, Markdown and date-filtered MariaDB reads."""
 
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -15,7 +15,7 @@ class GuideMetadata(BaseModel):
     guide_id: str = Field(min_length=1, max_length=64)
     version: str = Field(min_length=1, max_length=32)
     title: str = Field(min_length=1, max_length=255)
-    status: Literal["published"]
+    status: Literal["published", "archived"]
     effective_from: date
     effective_until: date | None
     updated: date | None
@@ -34,19 +34,23 @@ _METADATA = (
     "guide_id, version, title, status, effective_from, effective_until, updated, source_path"
 )
 _EFFECTIVE = """
-    status = 'published' AND effective_from <= %s
+    (status = 'published' OR (status = 'archived' AND %s)) AND effective_from <= %s
     AND (effective_until IS NULL OR effective_until >= %s)
 """
 
 
+def _selection_parameters(on_date: date) -> tuple[bool, date, date]:
+    return on_date < datetime.now(UTC).date(), on_date, on_date
+
+
 def list_guides(on_date: date, query: str = "") -> list[GuideMetadata]:
-    """Search only effective published revisions, in guide ID order.
+    """Search effective revisions, including archives only for past UTC dates.
 
     Imports reject overlapping effective periods for the same guide, so the
     status/date predicate selects at most one revision without ordering versions.
     """
     sql = f"SELECT {_METADATA} FROM support_guides WHERE {_EFFECTIVE}"
-    parameters = [on_date, on_date]
+    parameters = list(_selection_parameters(on_date))
     term = query.strip().lower()
     if term:
         pattern = "%" + term.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%"
@@ -67,7 +71,7 @@ def _get_guide(
     sql = f"""SELECT {_METADATA}, content_markdown FROM support_guides
               WHERE {field} = %s AND {_EFFECTIVE}"""
     with connect_database() as connection, connection.cursor(DictCursor) as cursor:
-        cursor.execute(sql, (value, on_date, on_date))
+        cursor.execute(sql, (value, *_selection_parameters(on_date)))
         row = cursor.fetchone()
     # VARCHAR comparisons can ignore trailing spaces even with a binary collation.
     if row is None or row[field] != value:
@@ -81,5 +85,5 @@ def get_guide(guide_id: str, on_date: date) -> Guide | None:
 
 
 def get_guide_by_path(source_path: str, on_date: date) -> Guide | None:
-    """Resolve an exact source path only when its revision is published and effective."""
+    """Resolve an exact source path only when its revision is eligible on the selected date."""
     return _get_guide("source_path", source_path, on_date)

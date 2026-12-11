@@ -1,4 +1,4 @@
-"""Published guide search, retrieval and date selection against disposable MariaDB."""
+"""Effective guide search, retrieval and date selection against disposable MariaDB."""
 
 import json
 import os
@@ -57,6 +57,9 @@ class GuideAPITests(unittest.TestCase):
         self.clock = clock.start()
         self.clock.now.return_value = datetime(2026, 11, 20, 23, 59, 59, tzinfo=UTC)
         self.addCleanup(clock.stop)
+        selection_clock = patch("app.guides.datetime", self.clock)
+        selection_clock.start()
+        self.addCleanup(selection_clock.stop)
 
     def get(self, path, **parameters):
         if parameters:
@@ -213,13 +216,48 @@ class GuideAPITests(unittest.TestCase):
                 )
         self.assertEqual(self.by_path(earlier["source_path"])[0], 404)
 
-    def test_archived_and_draft_sample_revisions_remain_excluded_for_past_dates(self):
-        self.populate()
-        self.assertEqual(self.details("GUIDE-101", on_date="2026-11-15")[0], 404)
+    def test_historical_sample_policy_search_and_lookup_then_current_policy(self):
+        records = self.populate()
+        archived = next(row for row in records if row["status"] == "archived")
+        current = next(
+            row for row in records if row["guide_id"] == "GUIDE-101" and row["version"] == "2.0"
+        )
+        for day in ("2026-01-01", "2026-11-12", "2026-11-15"):
+            with self.subTest(day=day):
+                self.assert_visibility(archived, day, True)
+                self.assertEqual(
+                    self.get("/guides", query="  oFfIcE a  ", on_date=day),
+                    (200, [self.metadata(archived)]),
+                )
+                status, rows = self.get("/guides", query="loan", on_date=day)
+                self.assertEqual(status, 200)
+                self.assertIn(self.metadata(archived), rows)
+        for day in ("2025-12-31", "2026-11-16", "2026-11-20"):
+            self.assertEqual(self.by_path(archived["source_path"], on_date=day)[0], 404)
+        self.assert_visibility(current, "2026-11-16", True)
+        self.assert_visibility(current, "2026-11-20", True)
+        self.assertEqual(self.details("GUIDE-101"), (200, current))
         for term in ("Office A", "Office C"):
             self.assertEqual(self.get("/guides", query=term), (200, []))
         self.assertEqual(self.get("/guides", query="Office B")[1][0]["version"], "2.0")
-        self.assertEqual(self.details("GUIDE-101", on_date="2026-11-16")[1]["version"], "2.0")
+
+    def test_archives_require_a_past_utc_date_and_drafts_are_always_excluded(self):
+        archived = self.insert_guide(status="archived")
+        draft = self.insert_guide(guide_id="DRAFT", status="draft")
+        undated_draft = self.insert_guide(
+            guide_id="UNDATED-DRAFT", status="draft", effective_from=None
+        )
+        for day in ("2026-01-01", "2026-11-19", "2026-11-20", "2026-11-21"):
+            with self.subTest(day=day):
+                self.assert_visibility(archived, day, day < "2026-11-20")
+                self.assert_visibility(draft, day, False)
+                self.assert_visibility(undated_draft, day, False)
+        self.assertEqual(self.get("/guides"), (200, []))
+        self.assertEqual(self.details(archived["guide_id"])[0], 404)
+        self.assertEqual(self.by_path(archived["source_path"])[0], 404)
+        self.clock.now.return_value = datetime(2026, 11, 21, 0, 0, tzinfo=UTC)
+        self.assert_visibility(archived, "2026-11-20", True)
+        self.clock.now.assert_called_with(UTC)
 
     def test_default_date_is_recomputed_in_utc_and_explicit_date_overrides_it(self):
         previous = self.insert_guide(version="old", effective_until="2026-11-20")
@@ -334,6 +372,7 @@ class GuideAPITests(unittest.TestCase):
                 "source_path",
             },
         )
+        self.assertEqual(metadata["status"]["enum"], ["published", "archived"])
         self.assertIn("content_markdown", schema["components"]["schemas"]["Guide"]["properties"])
         for path in ("/guides", "/guides/{guide_id}", "/guides/by-path"):
             operation = schema["paths"][path]["get"]

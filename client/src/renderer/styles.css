@@ -93,6 +93,8 @@ body { margin: 0; }
 .laptops-screen .cb-table tbody th { min-width: 100px; }
 .laptops-screen .cb-table td:nth-child(2) { min-width: 180px; }
 .laptops-screen .cb-table td:nth-child(3) { min-width: 190px; }
+.guide-date-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.guide-date-filter .cb-input { width: auto; max-width: 100%; }
 .guide-list { margin: 0; padding: 0; list-style: none; }
 .guide-list li { padding: 18px 0; border-bottom: 1px solid var(--cb-color-border); }
 .guide-list a { font-size: 16px; font-weight: 500; }

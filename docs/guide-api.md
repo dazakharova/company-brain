@@ -1,4 +1,4 @@
-# Published guide API
+# Guide API
 
 | Request | Response |
 | --- | --- |
@@ -12,15 +12,18 @@ meaning. An omitted or blank query lists all eligible guides; no matches returns
 IDs and source paths are case-sensitive and are not trimmed. URL-encode parameters.
 
 Every endpoint accepts optional **`on_date=YYYY-MM-DD`**, defaulting to **today's UTC
-date**, computed once per request. Selection requires `status = published` and
+date**. Published revisions are eligible when
 `effective_from <= on_date <= effective_until`; a null end date is unbounded.
-Both boundaries are inclusive, including one-day periods. Drafts and archived
-revisions are excluded even for past dates. Version strings and `updated` never
-determine selection. Imports already reject overlapping effective periods per guide.
+Both boundaries are inclusive, including one-day periods. When `on_date` is before
+today in UTC, archived revisions effective on that date are also eligible; no separate
+history flag is needed. Today and future dates exclude archives. Drafts are always
+excluded. Version strings and `updated` never determine selection. Imports reject
+overlapping effective periods per guide.
 
 Metadata contains `guide_id`, `version`, `title`, `status`, `effective_from`,
 `effective_until`, `updated` and `source_path`. Nullable dates remain JSON `null`.
-Individual retrieval adds the stored Markdown body without YAML front matter.
+Status is `published` or `archived`. Individual retrieval adds the stored Markdown
+body without YAML front matter.
 
 To follow a relative Markdown link, resolve its URL path against the referring
 guide's `source_path`, decode URL escapes and normalize `.`/`..`. For example,
@@ -33,7 +36,7 @@ archived paths to newer revisions. Only an eligible target revision can be opene
 
 | Condition | HTTP response |
 | --- | --- |
-| Unknown ID/path or no eligible published revision | 404, `{"detail":"Guide not found"}` |
+| Unknown ID/path or no eligible revision | 404, `{"detail":"Guide not found"}` |
 | Invalid date, ID over 64 characters, missing/empty path or path over 512 characters | 422, validation `detail` array |
 | Database connection, configuration or query failure | 503, `{"detail":"Database unavailable"}` |
 
@@ -42,7 +45,7 @@ Swagger UI at `/docs` also describes these endpoints. To load the sample guides:
 ```sh
 make db-migrate
 make import ONLY=guides
-curl 'http://localhost:8000/guides?query=Office%20B&on_date=2026-11-20'
+curl 'http://localhost:8000/guides?query=Office%20A&on_date=2026-11-12'
 curl 'http://localhost:8000/guides/GUIDE-101?on_date=2026-11-20'
 ```
 

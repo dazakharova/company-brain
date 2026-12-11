@@ -75,6 +75,44 @@ async function checkGuides({ window, run, check, waitFor, compose }) {
   await navigate('#guides/id/%zz', "document.querySelector('h1')?.textContent === 'Page not found'");
   await backToResults();
 
+  const selectDate = async (value) => {
+    await run(`document.querySelector('#guide-date').value = ${JSON.stringify(value)};
+      document.querySelector('#guide-date').dispatchEvent(new Event('change', { bubbles: true }))`);
+    await waitFor(settled);
+  };
+  await search('loan');
+  await selectDate('2026-11-12');
+  await check(`Array.from(${items}).some(item => item.textContent.includes('Revision 1.0') && item.textContent.includes('Archived')) && !document.body.textContent.includes('Revision 3.0')`,
+    'historical loan search includes the archived policy and excludes drafts');
+  await search('office a');
+  await check(`${items}.length === 1 && ${items}[0].textContent.includes('Revision 1.0')`, 'historical body search finds Office A');
+  await openPolicy();
+  await check("document.querySelector('#guide-markdown strong').textContent === 'Office A' && document.querySelector('#guide-selected-date').textContent.includes('2026-11-12')",
+    'historical reader shows Office A and the selected date');
+  await navigate('#guides/path/guides%2Farchive%2Floan-device-policy-v1.md');
+  await check("document.querySelector('#guide-revision').textContent.includes('Revision 1.0')", 'source-path lookup retains the historical date');
+  await run("document.querySelector('#guide-markdown a').click()");
+  await waitFor(read);
+  await check("document.querySelector('#guide-title').textContent === 'Guide not found'", 'historical links do not substitute a newer policy');
+  await backToResults();
+  await check("document.querySelector('#guide-date').value === '2026-11-12' && document.querySelector('#guide-search').value === 'office a'", 'returning from historical links preserves date and query');
+  await selectDate('2026-11-20');
+  await check(`${items}.length === 0`, 'Friday search excludes the archived policy');
+  await search('Office C');
+  await check(`${items}.length === 0`, 'Friday search excludes the draft policy');
+  await search('Office B');
+  await openPolicy();
+  await check("document.querySelector('#guide-markdown strong').textContent === 'Office B' && document.querySelector('#guide-revision').textContent.includes('Revision 2.0')", 'Friday reader shows the published pickup location Office B');
+  await backToResults();
+  await selectDate('2026-11-12');
+  await run("document.querySelector('#guide-today').click()");
+  await waitFor(settled);
+  await check("document.querySelector('#guide-date').value === new Date().toISOString().slice(0, 10)", 'Today resets the selected UTC date');
+  await run("document.querySelector('#guide-date').value = ''; document.querySelector('#guide-date').dispatchEvent(new Event('change', { bubbles: true }))");
+  await waitFor(settled);
+  await check("document.querySelector('#guide-date').value === new Date().toISOString().slice(0, 10)", 'clearing the date restores today');
+  await search('');
+
   if (process.argv.includes('--screenshots')) {
     const directory = path.join(__dirname, '../test-results/guides');
     fs.mkdirSync(directory, { recursive: true });
@@ -157,7 +195,7 @@ async function checkGuides({ window, run, check, waitFor, compose }) {
     await backToResults();
     await run("document.querySelector('#guide-clear').click()");
     await waitFor(settled);
-    await check("document.querySelector('#guide-message').textContent === 'No published guides available' && document.querySelector('#guide-action').textContent === 'Refresh'", 'empty guide storage offers Refresh');
+    await check("document.querySelector('#guide-message').textContent === 'No guides effective on this date' && document.querySelector('#guide-action').textContent === 'Refresh'", 'empty guide storage offers Refresh');
     populate();
     await run("document.querySelector('#guide-action').click()");
     await waitFor(settled);
@@ -190,6 +228,21 @@ async function checkGuideScreens(run) {
     latest([guide]); await wait(); old([{ ...guide, guide_id: 'OLD' }]); await wait();
     check(oldSignal.aborted && host.querySelector('#guide-list a').hash === '#guides/id/NEW', 'obsolete guide searches cannot overwrite newer results');
     check(!host.querySelector('script') && host.querySelector('#guide-list a').textContent.includes('<script>'), 'guide metadata renders safely as text');
+    dispose();
+    let finishPreviousDate, finishSelectedDate, previousDateSignal, selectedDate;
+    dispose = renderGuidesScreen(host, {
+      initialDate: '2026-11-20', onDateChange: date => { selectedDate = date; },
+      guideService: { list: ({ onDate, signal }) => new Promise(resolve => {
+        if (onDate === '2026-11-12') { finishSelectedDate = resolve; }
+        else { finishPreviousDate = resolve; previousDateSignal = signal; }
+      }) },
+    });
+    host.querySelector('#guide-date').value = '2026-11-12';
+    host.querySelector('#guide-date').dispatchEvent(new Event('change', { bubbles: true }));
+    finishSelectedDate([{ ...guide, version: '1.0', status: 'archived' }]); await wait();
+    finishPreviousDate([guide]); await wait();
+    check(previousDateSignal.aborted && selectedDate === '2026-11-12'
+      && host.querySelector('#guide-list').textContent.includes('Revision 1.0'), 'obsolete date responses cannot overwrite a historical search');
     dispose();
     let finish, signal;
     dispose = renderGuidesScreen(host, { guideService: { list: options => { signal = options.signal; return new Promise(resolve => { finish = resolve; }); } } });

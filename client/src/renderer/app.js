@@ -12,7 +12,7 @@ import { parseGuideRoute } from './guide-links.js';
 const screen = document.querySelector('#screen');
 const customerService = createCustomersService();
 const laptopService = createLaptopsService();
-const guideService = createGuidesService();
+let guideDate = new Date().toISOString().slice(0, 10);
 const queries = { customers: '', devices: '', guides: '' };
 let cleanup;
 
@@ -37,11 +37,13 @@ function navigate({ focus = false } = {}) {
   }
   const isDetail = match && id.length > 0 && [...id].length <= 64;
   const guideDetail = parseGuideRoute(location.hash);
+  const guideService = createGuidesService(undefined, guideDate);
   if (guideDetail) {
-    cleanup = renderGuideScreen(screen, { guideService, route: guideDetail });
+    cleanup = renderGuideScreen(screen, { guideService, route: guideDetail, onDate: guideDate });
   } else if (location.hash === '#guides') {
     cleanup = renderGuidesScreen(screen, {
-      guideService, initialQuery: queries.guides,
+      guideService, initialQuery: queries.guides, initialDate: guideDate,
+      onDateChange: (date) => { guideDate = date; },
       onQueryChange: (query) => { queries.guides = query; },
     });
   } else if (isDetail) {

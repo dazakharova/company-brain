@@ -1,4 +1,4 @@
-"""Read-only search and retrieval of effective published support guides."""
+"""Read-only search and retrieval of effective support guides."""
 
 from datetime import UTC, date, datetime
 from typing import Annotated
@@ -11,7 +11,7 @@ from app.guides import Guide, GuideMetadata, get_guide, get_guide_by_path, list_
 
 router = APIRouter(tags=["Guides"])
 _ERRORS = {
-    404: {"model": ErrorResponse, "description": "No published guide effective on this date"},
+    404: {"model": ErrorResponse, "description": "No eligible guide effective on this date"},
     503: {"model": ErrorResponse, "description": "Database unavailable"},
 }
 
@@ -19,7 +19,12 @@ _ERRORS = {
 def applicable_date(
     on_date: Annotated[
         date | None,
-        Query(description="Revision selection date (YYYY-MM-DD). Defaults to today's UTC date."),
+        Query(
+            description=(
+                "Revision selection date (YYYY-MM-DD). Defaults to today's UTC date. "
+                "Past UTC dates include effective archived revisions; drafts are always excluded."
+            ),
+        ),
     ] = None,
 ) -> date:
     return on_date if on_date is not None else datetime.now(UTC).date()
@@ -31,7 +36,7 @@ SelectionDate = Annotated[date, Depends(applicable_date)]
 @router.get(
     "/guides",
     response_model=list[GuideMetadata],
-    summary="List or search effective published guides",
+    summary="List or search effective guides",
     responses={503: _ERRORS[503]},
 )
 def guides(
@@ -48,9 +53,9 @@ def guides(
 ) -> list[GuideMetadata]:
     """Return metadata in guide ID order; no matches returns `[]`.
 
-    Only published revisions with effective_from <= on_date and no end date or
+    Published revisions with effective_from <= on_date and no end date or
     effective_until >= on_date are included. Both boundaries are inclusive.
-    Drafts and archived revisions are always excluded, including for past dates.
+    Past UTC dates also include effective archived revisions. Drafts are always excluded.
     SQL wildcard characters in the search term are literal.
     """
     try:
@@ -63,7 +68,7 @@ def guides(
 @router.get(
     "/guides/by-path",
     response_model=Guide,
-    summary="Retrieve an effective published guide by source path",
+    summary="Retrieve an effective guide by source path",
     responses=_ERRORS,
 )
 def guide_by_path(
@@ -96,7 +101,7 @@ def guide_by_path(
 @router.get(
     "/guides/{guide_id}",
     response_model=Guide,
-    summary="Retrieve an effective published guide and its Markdown",
+    summary="Retrieve an effective guide and its Markdown",
     responses=_ERRORS,
 )
 def guide(

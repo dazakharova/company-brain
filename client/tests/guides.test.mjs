@@ -43,6 +43,12 @@ test('guide HTTP transport searches and retrieves exact IDs/paths at a consisten
   assert.equal(received.at(-1).pathname, '/api/guides/by-path');
   assert.equal(received.at(-1).searchParams.get('source_path'), sourcePath);
   assert.ok(received.every((url) => url.searchParams.get('on_date') === onDate));
+  const archived = { ...guide, status: 'archived', version: '1.0', source_path: 'guides/archive/loan-device-policy-v1.md' };
+  body = [archived];
+  assert.deepEqual(await client.list({ query: 'Office A', onDate: '2026-11-12' }), [archived]);
+  body = archived;
+  assert.deepEqual(await client.get({ guideId: archived.guide_id, onDate: '2026-11-12' }), archived);
+  assert.deepEqual(await client.byPath({ sourcePath: archived.source_path, onDate: '2026-11-12' }), archived);
   const guideId = 'Öst & %_+?#/';
   body = { ...guide, guide_id: guideId };
   await client.get({ guideId, onDate });
@@ -53,7 +59,7 @@ test('guide HTTP transport searches and retrieves exact IDs/paths at a consisten
   await assert.rejects(client.list({ onDate }));
   for (status of [422, 500, 503]) { await assert.rejects(client.get({ guideId: guide.guide_id, onDate })); }
   status = 200;
-  for (body of [null, {}, 'bad json', [{ ...guide, status: 'draft' }], [{ ...guide, updated: false }]]) {
+  for (body of [null, {}, 'bad json', [{ ...guide, status: 'draft' }], [{ ...guide, status: 'unknown' }], [{ ...guide, updated: false }]]) {
     await assert.rejects(client.list({ onDate }));
   }
   for (body of [{ ...guide, guide_id: 'OTHER' }, { ...guide, content_markdown: null }]) {
@@ -93,6 +99,22 @@ test('guide service retains the selection date across search, reader and relativ
   assert.equal(new Set(calls.map((call) => call.requestId)).size, 3);
   await service.openExternal('https://example.test/');
   assert.equal(calls.at(-1).url, 'https://example.test/');
+});
+
+test('guide service accepts the selected date for searches and retains it for reader and links', async () => {
+  const calls = [];
+  const bridge = Object.fromEntries(['list', 'get', 'byPath'].map((operation) => [operation, async (options) => {
+    calls.push({ operation, ...options });
+    return operation === 'list' ? [] : guide;
+  }]));
+  const initialService = createGuidesService(bridge, onDate);
+  await initialService.list({ query: 'Office A', onDate: '2026-11-12' });
+  const selectedService = createGuidesService(bridge, '2026-11-12');
+  await selectedService.get({ guideId: guide.guide_id });
+  await selectedService.byPath({ sourcePath: guide.source_path });
+  assert.deepEqual(calls.map((call) => call.onDate), Array(3).fill('2026-11-12'));
+  await selectedService.list({ onDate });
+  assert.equal(calls.at(-1).onDate, onDate);
 });
 
 test('guide links resolve decoded relative paths, preserve headings and reject unsafe destinations', () => {
