@@ -236,6 +236,93 @@ app.whenReady().then(async () => {
       && host.querySelector('#record-content').hidden, 'late customer response cannot replace a different customer’s missing state');
     dispose();
 
+    // Agreements and tickets load per section, so one failure keeps the rest usable.
+    const sectionSettled = (id) => host.querySelector('#' + id + ' [data-role=body]').getAttribute('aria-busy') === 'false';
+    const pending = {};
+    const pdfCalls = [];
+    let pdfResult;
+    const recordsService = {
+      agreements: ({ signal }) => new Promise((resolve, reject) => { pending.agreements = { resolve, reject, signal }; }),
+      tickets: ({ signal }) => new Promise((resolve, reject) => { pending.tickets = { resolve, reject, signal }; }),
+      openAgreementPdf: ({ agreementId }) => { pdfCalls.push(agreementId); return pdfResult(); },
+    };
+    const instantCustomer = { get: async () => ({ customer_id: 'CUST-002', organisation_name: 'West Quay Accounting',
+      support_email: 'it@westquay.example', site: 'Central Office', laptops: [] }) };
+    dispose = renderCustomerScreen(host, { customerId: 'CUST-002', customerService: instantCustomer, customerRecordsService: recordsService });
+    await waitFor(() => recordSettled() && pending.agreements && pending.tickets);
+    check(!host.querySelector('#record-content').hidden
+      && host.querySelector('#customer-agreements [data-role=message]').textContent === 'Loading support agreements…'
+      && host.querySelector('#customer-tickets [data-role=message]').textContent === 'Loading support tickets…',
+    'customer details show while agreements and tickets are still loading');
+    pending.agreements.resolve([
+      { agreement_id: 'AGR-A', customer_id: 'CUST-002', title: '<img src=x onerror=alert(1)>', support_plan: 'Business',
+        valid_from: '2026-01-01', valid_until: '2026-09-30', is_current: false },
+      { agreement_id: 'AGR-B', customer_id: 'CUST-002', title: 'Premium IT support', support_plan: 'Premium',
+        valid_from: '2026-10-01', valid_until: '2027-09-30', is_current: true },
+    ]);
+    pending.tickets.reject(new Error('private network details'));
+    await waitFor(() => sectionSettled('customer-agreements') && sectionSettled('customer-tickets'));
+    const agreementRows = [...host.querySelectorAll('#agreement-rows tr')];
+    check(agreementRows.length === 2 && !host.querySelector('img')
+      && agreementRows[0].textContent.includes('<img') && agreementRows[0].textContent.includes('Expired')
+      && agreementRows[1].classList.contains('record-row--current') && agreementRows[1].textContent.includes('Current')
+      && host.querySelectorAll('.record-row--current').length === 1
+      && host.querySelector('#agreement-rows time').dateTime === '2026-01-01',
+    'agreements render safely and only the current agreement is highlighted');
+    check(host.querySelector('#customer-tickets [data-role=error]').textContent === 'Unable to load support tickets'
+      && !host.querySelector('#customer-tickets [data-role=retry]').hidden
+      && !host.textContent.includes('private network details') && host.querySelectorAll('#agreement-rows tr').length === 2,
+    'a ticket error offers retry and keeps the agreements visible');
+    host.querySelector('#customer-tickets [data-role=retry]').click();
+    check(!sectionSettled('customer-tickets'), 'ticket retry returns to loading');
+    pending.tickets.resolve([
+      { ticket_id: 'HD-230', customer_id: 'CUST-002', device_id: 'LT-1042', opened_at: '2026-11-20T16:45:00Z', title: 'Laptop fails',
+        description: 'x', status: 'open', resolution: null },
+      { ticket_id: 'HD-210', customer_id: 'CUST-002', device_id: null, opened_at: '2026-10-02T08:00:00Z', title: 'Sign-in problem',
+        description: 'x', status: 'resolved', resolution: 'Re-enrolled <b>MFA</b>.' },
+    ]);
+    await waitFor(() => sectionSettled('customer-tickets'));
+    const ticketRows = [...host.querySelectorAll('#ticket-rows tr')];
+    check(ticketRows.length === 2 && ticketRows[0].textContent.includes('Open') && ticketRows[0].textContent.includes('LT-1042')
+      && ticketRows[0].textContent.includes('Not resolved yet') && ticketRows[1].textContent.includes('No laptop')
+      && ticketRows[1].textContent.includes('Re-enrolled <b>MFA</b>.') && !host.querySelector('#ticket-rows b'),
+    'tickets show status, laptop or its absence, and the resolution as plain text');
+
+    pdfResult = () => Promise.reject(new Error('internal host'));
+    const pdfButton = host.querySelector('#agreement-rows tr:nth-child(2) button');
+    pdfButton.click();
+    await waitFor(() => !host.querySelector('#agreement-pdf-error').hidden);
+    check(pdfCalls.join() === 'AGR-B' && !pdfButton.disabled
+      && host.querySelector('#agreement-pdf-error').textContent === 'Unable to open the PDF for AGR-B. Try again.',
+    'PDF failures are reported without transport details and the button recovers');
+    let finishPdf;
+    pdfResult = () => new Promise((resolve) => { finishPdf = resolve; });
+    pdfButton.click();
+    check(pdfButton.disabled && pdfButton.textContent === 'Opening…' && host.querySelector('#agreement-pdf-error').hidden,
+      'opening a PDF shows progress and clears the previous error');
+    finishPdf(true);
+    await waitFor(() => !pdfButton.disabled);
+    check(pdfCalls.join() === 'AGR-B,AGR-B' && host.querySelector('#agreement-pdf-error').hidden, 'PDF button sends only the agreement ID');
+    dispose();
+
+    dispose = renderCustomerScreen(host, { customerId: 'CUST-002', customerService: instantCustomer, customerRecordsService: recordsService });
+    await waitFor(() => recordSettled() && pending.agreements.signal && !pending.agreements.signal.aborted);
+    const staleAgreements = pending.agreements;
+    dispose();
+    staleAgreements.resolve([]);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    check(staleAgreements.signal.aborted && pending.tickets.signal.aborted, 'leaving the customer cancels agreement and ticket requests');
+    dispose = renderCustomerScreen(host, { customerId: 'CUST-002', customerService: instantCustomer, customerRecordsService: recordsService });
+    await waitFor(() => recordSettled() && pending.agreements !== staleAgreements);
+    pending.agreements.resolve([]);
+    pending.tickets.resolve(null);
+    await waitFor(() => sectionSettled('customer-agreements') && sectionSettled('customer-tickets'));
+    check(host.querySelector('#customer-agreements [data-role=message]').textContent === 'No support agreements for this customer.'
+      && host.querySelector('#customer-agreements [data-role=content]').hidden
+      && host.querySelector('#customer-tickets [data-role=error]').textContent === 'Unable to load support tickets',
+    'empty agreements have their own message, a vanished customer is an error and not an empty ticket list');
+    dispose();
+
     return checks;
   })()`);
   for (const message of raceChecks) { console.log('PASS ' + message); }

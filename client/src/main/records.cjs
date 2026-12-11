@@ -17,9 +17,10 @@ function isLaptop(laptop) {
 }
 
 // null crosses the isolated bridge intact, unlike custom properties on errors.
-async function getRecord(endpoint, id, { fetchImpl, timeoutMs, signal, validate }) {
+// suffix names a fixed sub-resource such as "/tickets"; it never comes from IPC.
+async function getRecord(endpoint, id, { fetchImpl, timeoutMs, signal, validate, suffix = '' }) {
   const url = new URL(endpoint);
-  url.pathname += `/${encodeURIComponent(id)}`;
+  url.pathname += `/${encodeURIComponent(id)}${suffix}`;
   const response = await fetchImpl(url, {
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs),
     headers: { Accept: 'application/json' },

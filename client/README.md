@@ -9,6 +9,13 @@ records from FastAPI and MariaDB:
   and press Enter. The detail page shows its name, ID, support email, site, and
   associated laptops from `GET /customers/{customer_id}`. Laptop IDs remain plain
   text; individual laptop pages are outside this task's scope.
+  Below the laptops, the page lists the customer's **support agreements**
+  (`GET /customers/{customer_id}/agreements`: title, agreement ID, support plan,
+  validity period, and a Current/Expired/Upcoming label; only the agreement the
+  API reports as `is_current` is highlighted) and **support tickets**
+  (`GET /customers/{customer_id}/tickets`, newest first: title, ticket ID, status,
+  opening time in local time, linked laptop or **No laptop**, and the resolution).
+  **Open PDF** opens an agreement's PDF in the system PDF viewer (see Security).
 - **Devices** opens **Laptops**, listing device ID, manufacturer/model, owning
   customer name, and status, following the design concept's four-column list.
   Search by full or partial device ID; other fields are not searched. Active,
@@ -25,8 +32,10 @@ Switching between screens and returning from a customer preserves each list's
 query and cancels pending requests. Browser Back/Forward and direct customer
 routes (`#customers/CUST-002`) are supported. All views use shared design
 components, the navy navigation rail, and responsive icon navigation.
-Loading, no-results, empty-list, and error/retry states
-are included. There is no mock data fallback.
+Loading, no-results, empty-list, and error/retry states are included. On the
+customer page, agreements and tickets load after the customer, each with its own
+loading, empty, and error/retry state, so a failing section never hides the
+customer or the other section. There is no mock data fallback.
 
 ## Setup
 
@@ -58,8 +67,8 @@ Run from `client/`:
 | `npm run dev` | Launch with Developer Tools. |
 | `npm run lint` | Check JavaScript with ESLint. |
 | `npm run lint:fix` | Apply automatic lint fixes. |
-| `npm test` | Test HTTP encoding, configuration, record validation, IPC restrictions, guide links, errors, timeouts, and cancellation. |
-| `npm run test:ui` | Test customer, laptop and guide workflows in Electron against a running API with imported samples. Requires a desktop session. |
+| `npm test` | Test HTTP encoding, configuration, record, agreement, and ticket validation, PDF download checks and temporary files, IPC restrictions, guide links, errors, timeouts, and cancellation. |
+| `npm run test:ui` | Test customer (with agreements and tickets), laptop and guide workflows in Electron against a running API with imported samples. Requires a desktop session. |
 | `npm run test:integration` | Start a disposable FastAPI/MariaDB stack, verify the full Electron workflow and outages, then remove the stack. Requires Docker and a desktop session. |
 
 Add `-- --screenshots` to either UI command to save desktop and compact previews
@@ -93,6 +102,7 @@ client/
     ├── main/window.cjs      # Shared production/test window setup
     ├── main/customers.cjs   # HTTP adapter and restricted customer IPC
     ├── main/laptops.cjs     # HTTP adapter and restricted laptop IPC
+    ├── main/agreements.cjs  # Agreement PDF download, temporary file, and viewer IPC
     ├── main/records.cjs     # Customer detail transport, validation, and IPC lifecycle
     ├── main/environment.cjs # Loads public client settings from the root .env
     ├── preload/preload.cjs  # Isolated bridge to the renderer
@@ -103,7 +113,7 @@ client/
         ├── design-system/  # Shared design tokens and scoped components
         ├── screens/customers.js
         ├── screens/customer.js
-        ├── screens/record.js # Customer detail loading, retry, and cleanup
+        ├── screens/record.js # Record page and per-section loading, retry, and cleanup
         ├── screens/laptops.js
         └── services/       # Cancellable customer, laptop and guide bridge adapters
 ```
@@ -141,6 +151,17 @@ search also retrieves `GET /customers` to resolve owning customer names from
 current API data. Missing owners display their customer ID; failure of either
 request displays an error and retry repeats both requests. Only the laptop request
 receives the device-ID query. No client-side filtering changes API search semantics.
+
+The customer records service (`services/customer-records.js`) exposes
+`agreements({ customerId, signal })` and `tickets({ customerId, signal })`, which
+return arrays or `null` for an unknown customer, and
+`openAgreementPdf({ agreementId, signal })`. The main process checks that every
+agreement and ticket belongs to the requested customer, that dates are valid,
+and that statuses are `open` or `resolved`; anything else displays
+**Unable to load support agreements** or **Unable to load support tickets**
+with **Try again**. Empty lists display **No support agreements for this
+customer.** and **No support tickets for this customer.** A failed PDF opens
+nothing and displays **Unable to open the PDF for <ID>. Try again.**
 
 Open a laptop by clicking its row or pressing Enter on its device-ID link.
 Details retrieve `GET /laptops/{device_id}` and its owning customer through the API,
@@ -200,7 +221,11 @@ npm run test:integration -- --screenshots
 ```
 
 The integration command uses `compose.client-test.yaml`, a separate tmpfs MariaDB
-database, and host API port **18007**. Set `CLIENT_TEST_API_PORT` in the root
+database, and host API port **18007**. It also imports the sample agreements and
+tickets and serves the sample PDFs read-only, then checks West Quay's two
+agreements (only the one valid today marked current), its three tickets, and
+that the PDF download returns the stored file unchanged. It does not launch a
+PDF viewer; open a PDF manually to check that step. Set `CLIENT_TEST_API_PORT` in the root
 `.env` or shell environment to use another free port. It never uses the development
 database. The check seeds three demo customers, imports the 12 supplied sample
 laptops, and inserts a fourth customer only in MariaDB to prove that the rendered
@@ -252,6 +277,18 @@ missing-file fallback, and loading only public client settings.
   run in the main process, so no renderer CORS exception or broad CSP network
   permission is needed. Requests reject redirects.
 - Page navigation and popup windows are blocked by the main process.
+- Agreement PDFs: the renderer sends only the agreement ID. The main process
+  builds `GET /agreements/{agreement_id}/pdf` from `COMPANY_BRAIN_API_URL`,
+  rejects redirects, and accepts only `application/pdf` responses that start
+  with `%PDF-` and are at most 20 MB. It writes the file to a private temporary
+  folder (mode 0700, file 0600). The file name does not trust the ID:
+  `agreement-<ID with everything except letters, digits, ., _, - replaced by _,
+  at most 40 characters>-<first 8 hex characters of SHA-256 of the original
+  ID>.pdf`, so IDs with spaces or umlauts still open and similar IDs never share
+  a file. The API request keeps the original ID. The app opens the file with
+  `shell.openPath`, so the PDF is parsed by the system viewer, not by the app. The folder is removed when the
+  app quits; a viewer that is still open keeps its own copy. The renderer only
+  learns whether opening succeeded.
 - Guide Markdown uses pinned Marked and DOMPurify dependencies with a formatting
   allowlist. Scripts, active HTML and event handlers are removed. Only validated
   HTTP(S)/mailto links can reach the system opener; guide paths go to FastAPI.
