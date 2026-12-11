@@ -1,9 +1,10 @@
 # Data import
 
-An admin runs `make import-preview` and `make import` from the repository root.
-These targets run `python -m app.import_data` in the API environment. It reads files,
-validates them, compares records by ID, and saves the changes in one MariaDB
-transaction. It runs only when requested, not at API startup.
+Locally, an admin runs `make import-preview` and `make import` from the repository
+root; on the server, see [Run on the server](#run-on-the-server). Both run
+`python -m app.import_data` in the API environment. It reads files, validates
+them, compares records by ID, and saves the changes in one MariaDB transaction.
+It runs only when requested, not at API startup.
 
 ## Run locally
 
@@ -120,42 +121,65 @@ the running API's storage configuration.
 
 ## Run on the server
 
-After API deployment (#24), use the same importer on the API LXC (`10.0.3.102`):
+On the API LXC (`10.0.3.102`), the importer runs from the deployed checkout
+`/opt/company-brain` with the venv `/opt/company-brain/venv`, as the service user
+`companybrain`, with the service's environment file `/etc/company-brain/api.env`.
+Run the commands below as root on cb-api. Do not use `make` there: an admin shell
+does not have the API environment, and loading `api.env` into it would expose the
+database password to the shell. `systemd-run` starts a one-off unit that reads the
+file itself, exactly like the API service. See [API deployment](../deploy/api/README.md).
 
-1. Deploy the reviewed code through Git and install `server/requirements.txt` in
-   the API's Python environment. Do not copy your local database or `.env`.
-2. Transfer batches using the configured SSH/SCP connection. Keep batches and
-   PDFs in persistent directories readable by the API service user.
-3. Run as that user with the API's `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` and
-   `DB_PASSWORD` environment. A shell does not automatically inherit service
-   settings, and the script does not load `.env` itself.
-4. Keep the shared Makefile in the repository root. Create an untracked
-   `Makefile.local` there with the server's settings, for example:
+1. Back up the database and update code, packages and schema as described in
+   [API deployment](../deploy/api/README.md) and
+   [database migrations](database-migrations.md).
+2. Prepare document storage once. `api.env` must contain
+   `COMPANY_BRAIN_DOCUMENT_ROOT=/var/lib/company-brain/documents`; restart the API
+   after adding it. Documents belong to root and are readable only by the
+   `companybrain` group, so the API and importer can read but not change them:
 
-   ```makefile
-   API_RUNTIME = native
-   PYTHON = /opt/company-brain/.venv/bin/python
-   BATCH = /var/lib/company-brain/imports/new-batch
-   DOCUMENT_ROOT = /var/lib/company-brain/documents
+   ```bash
+   install -d -m 755 -o root -g root /var/lib/company-brain
+   install -d -m 750 -o root -g companybrain \
+     /var/lib/company-brain/documents /var/lib/company-brain/documents/agreements
+   install -m 640 -o root -g companybrain \
+     /opt/company-brain/sample-data/agreements/*.pdf \
+     /var/lib/company-brain/documents/agreements/
+   systemctl restart company-brain-api
    ```
 
-   Then run the same targets from the repository root:
+   For later batches, copy their PDFs into the same directory with the same
+   `install` options before importing their agreement metadata.
+3. Define a helper in the root shell:
 
-   ```sh
-   make db-migrate
-   make db-check
-   make import-preview
-   make import
+   ```bash
+   run_as_api() {
+     systemd-run --quiet --wait --pipe --collect \
+       --uid=companybrain --gid=companybrain \
+       -p EnvironmentFile=/etc/company-brain/api.env \
+       -p WorkingDirectory=/opt/company-brain/server \
+       -E PYTHONDONTWRITEBYTECODE=1 \
+       /opt/company-brain/venv/bin/python -m "$@"
+   }
    ```
 
-The paths above are examples; use the actual deployment paths from #24. No second
-Makefile is needed. If the server uses Docker, keep `API_RUNTIME = docker` and use
-paths inside its API container. `Makefile.local` is for runtime/path settings;
-database credentials still come from the API environment.
+4. Preview, review the counts, then apply. The batch directory must be readable
+   by `companybrain`; the sample batch in the checkout is:
 
-For another batch, use `make import-preview BATCH=/path/to/batch`, then
-`make import BATCH=/path/to/batch`. Only database/import targets switch runtime;
-the other development targets continue to use local Docker, Python or npm.
+   ```bash
+   run_as_api app.import_data /opt/company-brain/sample-data --dry-run
+   run_as_api app.import_data /opt/company-brain/sample-data
+   run_as_api app.import_data /opt/company-brain/sample-data   # all "unchanged"
+   ```
+
+   The importer takes PDFs from `COMPANY_BRAIN_DOCUMENT_ROOT`, not from the batch.
+   Add `--only customers laptops` or `--json` as needed.
+5. Check through the proxy, for example
+   `curl --cacert deploy/proxy/company-brain.crt https://vamk.net:33001/customers/CUST-002/agreements`
+   and `/agreements/<agreement_id>/pdf` (`application/pdf`).
+
+The first server import on 10.12.2026 (main `7ca541e`) inserted 12 laptops,
+4 agreements, 9 tickets and 8 guide revisions; the 3 customers from `app.seed`
+matched `customers.csv` and stayed unchanged.
 
 Later batches need only file transfer and preview/apply, not another deployment
 or API restart. Existing database permissions are sufficient; imports never delete records.

@@ -119,7 +119,11 @@ export function renderLaptopsScreen(container, {
         const idCell = document.createElement('th');
         idCell.scope = 'row';
         idCell.className = 'cb-id';
-        idCell.textContent = laptop.device_id;
+        const link = document.createElement('a');
+        link.className = 'laptop-row-link';
+        link.href = `#devices/${encodeURIComponent(laptop.device_id)}`;
+        link.textContent = laptop.device_id;
+        idCell.append(link);
         const modelCell = document.createElement('td');
         modelCell.textContent = `${laptop.manufacturer} ${laptop.model}`;
         const ownerCell = document.createElement('td');
@@ -157,6 +161,14 @@ export function renderLaptopsScreen(container, {
   }
 
   const listenerOptions = { signal: events.signal };
+  rows.addEventListener('click', (event) => {
+    if (event.defaultPrevented || event.button !== 0
+      || event.target.closest('a, button, input, select, textarea')
+      || window.getSelection()?.isCollapsed === false) {
+      return;
+    }
+    event.target.closest('tr')?.querySelector('a').click();
+  }, listenerOptions);
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     loadLaptops();
