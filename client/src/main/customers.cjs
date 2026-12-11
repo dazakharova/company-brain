@@ -1,11 +1,8 @@
 const CUSTOMER_FIELDS = ['customer_id', 'organisation_name', 'support_email', 'site'];
 const AGREEMENT_FIELDS = ['agreement_id', 'customer_id', 'title', 'support_plan'];
-const TICKET_FIELDS = ['ticket_id', 'customer_id', 'title', 'description'];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const { apiEndpoint, getRecord, isLaptop, registerDetailIPC } = require('./records.cjs');
+const { apiEndpoint, getRecord, isLaptop, isText, isTicket, registerDetailIPC } = require('./records.cjs');
 
-const isText = (value) => typeof value === 'string' && value.length > 0;
-const isOptionalText = (value) => value === null || isText(value);
 
 function isAgreement(agreement, customerId) {
   return agreement && agreement.customer_id === customerId
@@ -13,14 +10,6 @@ function isAgreement(agreement, customerId) {
     && DATE.test(agreement.valid_from) && DATE.test(agreement.valid_until)
     && agreement.valid_from <= agreement.valid_until
     && typeof agreement.is_current === 'boolean';
-}
-
-function isTicket(ticket, customerId) {
-  return ticket && ticket.customer_id === customerId
-    && TICKET_FIELDS.every((field) => isText(ticket[field]))
-    && isText(ticket.opened_at) && !Number.isNaN(Date.parse(ticket.opened_at))
-    && ['open', 'resolved'].includes(ticket.status)
-    && isOptionalText(ticket.device_id) && isOptionalText(ticket.resolution);
 }
 
 function customersEndpoint(baseUrl) {
@@ -46,7 +35,7 @@ function createCustomersClient({ baseUrl, fetchImpl = fetch, timeoutMs = 10000 }
     tickets: ({ customerId, signal }) => getRecord(endpoint, customerId, {
       fetchImpl, timeoutMs, signal, suffix: '/tickets',
       validate: (tickets) => Array.isArray(tickets)
-        && tickets.every((ticket) => isTicket(ticket, customerId)),
+        && tickets.every((ticket) => isTicket(ticket, { customer_id: customerId })),
     }),
     async list({ query = '', signal } = {}) {
       const url = new URL(endpoint);

@@ -87,6 +87,24 @@ module.exports = async function checkLaptopDetails({ window, run, check, waitFor
     await navigate('#devices/LT-1041');
     await check("document.querySelector('#laptop-status').textContent === 'Active'", 'active laptop status is readable');
 
+    // The laptop list test restarts the database and re-imports only customers and laptops.
+    compose('exec', '-T', 'api', 'python', '-m', 'app.import_data', '/imports', '--only', 'tickets');
+    const ticketsSettled = "document.querySelector('#laptop-tickets [data-role=body]').getAttribute('aria-busy') === 'false'";
+    await navigate('#devices/LT-1042');
+    await waitFor(ticketsSettled);
+    await check(`[...document.querySelectorAll('#laptop-ticket-rows th .cb-id')].map((id) => id.textContent).join() === 'HD-230,HD-218'
+      && [...document.querySelectorAll('#laptop-ticket-rows .cb-badge')].map((b) => b.textContent).join() === 'Open,Resolved'
+      && document.querySelector('#laptop-ticket-rows tr:first-child').textContent.includes('Not resolved yet')
+      && document.querySelector('#laptop-ticket-rows tr:last-child td:last-child').textContent.length > 0
+      && document.querySelectorAll('#laptop-tickets thead th').length === 4
+      && !document.querySelector('#laptop-tickets').textContent.includes('No laptop')`,
+    'LT-1042 lists its two imported tickets newest first, with status and resolution, without a Laptop column');
+    await navigate('#devices/LT-1033');
+    await waitFor(ticketsSettled);
+    await check(`document.querySelector('#laptop-tickets [data-role=message]').textContent === 'No support tickets for this laptop.'
+      && document.querySelector('#laptop-tickets [data-role=content]').hidden`,
+    'a laptop without tickets shows the empty message');
+
     compose('stop', 'api');
     await navigate('#devices/LT-1042');
     await check("!document.querySelector('#record-error').hidden && document.querySelector('#record-error').textContent === 'Unable to load laptop' && !document.querySelector('#record-retry').hidden && document.querySelector('#record-content').hidden",
@@ -181,6 +199,54 @@ module.exports = async function checkLaptopDetails({ window, run, check, waitFor
     finish(null);
     await wait();
     check(signal.aborted && host.textContent === 'Another screen', 'laptop detail cleanup cancels work without changing another screen');
+
+    // Tickets load as their own section after the laptop and its owner.
+    const ticketsSettled = () => host.querySelector('#laptop-tickets [data-role=body]').getAttribute('aria-busy') === 'false';
+    let ticketCall;
+    const ticketOptions = {
+      deviceId: 'LT-1042',
+      laptopService: {
+        get: async () => ({ ...laptop, device_id: 'LT-1042' }),
+        tickets: ({ deviceId, signal }) => new Promise((resolve, reject) => { ticketCall = { deviceId, signal, resolve, reject }; }),
+      },
+      customerService: { get: async () => ({ organisation_name: 'West Quay Accounting' }) },
+    };
+    dispose = renderLaptopScreen(host, ticketOptions);
+    await wait();
+    check(!host.querySelector('#record-content').hidden && ticketCall.deviceId === 'LT-1042'
+      && host.querySelector('#laptop-tickets [data-role=message]').textContent === 'Loading support tickets…',
+    'laptop details show while its tickets are still loading');
+    ticketCall.reject(new Error('private network details'));
+    await wait();
+    check(ticketsSettled() && host.querySelector('#laptop-tickets [data-role=error]').textContent === 'Unable to load support tickets'
+      && !host.querySelector('#laptop-tickets [data-role=failure]').hidden && !host.textContent.includes('private network details')
+      && !host.querySelector('#laptop-details').closest('[hidden]'),
+    'a ticket error offers retry and keeps the laptop details visible');
+    host.querySelector('#laptop-tickets [data-role=retry]').click();
+    check(!ticketsSettled(), 'ticket retry returns to loading');
+    ticketCall.resolve([
+      { ticket_id: 'HD-230', customer_id: 'CUST-002', device_id: 'LT-1042', opened_at: '2026-11-20T15:30:00Z',
+        title: '<img src=x onerror=alert(1)>', description: 'x', status: 'open', resolution: null },
+      { ticket_id: 'HD-218', customer_id: 'CUST-002', device_id: 'LT-1042', opened_at: '2026-11-13T12:05:00Z',
+        title: 'Laptop will not start', description: 'x', status: 'resolved', resolution: 'Replaced <b>adapter</b>.' },
+    ]);
+    await wait();
+    const ticketRows = [...host.querySelectorAll('#laptop-ticket-rows tr')];
+    check(ticketsSettled() && ticketRows.length === 2 && ticketRows[0].children.length === 4
+      && ticketRows[0].textContent.includes('<img') && ticketRows[0].textContent.includes('Open')
+      && ticketRows[0].textContent.includes('Not resolved yet') && ticketRows[1].textContent.includes('Resolved')
+      && ticketRows[1].textContent.includes('Replaced <b>adapter</b>.') && !host.querySelector('img, #laptop-ticket-rows b'),
+    'retry renders tickets in API order as plain text, without a Laptop column');
+    host.querySelector('#laptop-tickets [data-role=retry]').click();
+    const lateTickets = ticketCall;
+    dispose();
+    check(lateTickets.signal.aborted, 'leaving the laptop page cancels a pending ticket request');
+    ticketOptions.laptopService.tickets = async () => [];
+    dispose = renderLaptopScreen(host, ticketOptions);
+    await wait();
+    check(host.querySelector('#laptop-tickets [data-role=message]').textContent === 'No support tickets for this laptop.'
+      && host.querySelector('#laptop-tickets [data-role=content]').hidden, 'an empty ticket list shows the empty message');
+    dispose();
     host.remove();
     return checks;
   })()`);
