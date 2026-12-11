@@ -1,7 +1,9 @@
-import { laptopStatus, renderRecordScreen } from './record.js';
+import { laptopStatus, loadRecordSection, recordSectionMarkup, renderRecordScreen } from './record.js';
+import { renderTickets, ticketTableMarkup } from './tickets.js';
 
 export function renderLaptopScreen(container, { deviceId, laptopService, customerService }) {
-  return renderRecordScreen(container, {
+  let stopTickets = () => {};
+  const stopRecord = renderRecordScreen(container, {
     title: 'Laptop',
     backHref: '#devices',
     backLabel: 'Back to laptops',
@@ -33,7 +35,9 @@ export function renderLaptopScreen(container, { deviceId, laptopService, custome
           <dt>Organisation</dt><dd><a id="laptop-owner"></a></dd>
           <dt>Customer ID</dt><dd data-field="customer_id" class="cb-id"></dd>
         </dl>
-      </section>`,
+      </section>
+      ${recordSectionMarkup({ id: 'laptop-tickets', title: 'Support tickets', table: ticketTableMarkup({
+        rowsId: 'laptop-ticket-rows', caption: 'Support tickets linked to this laptop, newest first', showLaptop: false }) })}`,
     render: ({ laptop, customer }) => {
       container.querySelector('#record-title').textContent = laptop.device_id;
       for (const field of container.querySelectorAll('[data-field]')) {
@@ -43,6 +47,19 @@ export function renderLaptopScreen(container, { deviceId, laptopService, custome
       const owner = container.querySelector('#laptop-owner');
       owner.textContent = customer.organisation_name;
       owner.href = `#customers/${encodeURIComponent(laptop.customer_id)}`;
+
+      // Tickets load after the laptop exists, with their own states.
+      stopTickets();
+      stopTickets = loadRecordSection(container.querySelector('#laptop-tickets'), {
+        noun: 'support tickets',
+        empty: 'No support tickets for this laptop.',
+        load: (signal) => laptopService.tickets({ deviceId, signal }),
+        render: (tickets) => renderTickets(container.querySelector('#laptop-ticket-rows'), tickets, { showLaptop: false }),
+      });
     },
   });
+  return () => {
+    stopRecord();
+    stopTickets();
+  };
 }

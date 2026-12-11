@@ -1,38 +1,5 @@
 import { laptopStatus, loadRecordSection, recordSectionMarkup, renderRecordScreen } from './record.js';
-
-const dateFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-const dateTimeFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
-
-function element(tag, { text, className } = {}) {
-  const node = document.createElement(tag);
-  if (className) { node.className = className; }
-  if (text !== undefined) { node.textContent = text; }
-  return node;
-}
-
-function time(value, format) {
-  const node = element('time', { text: format.format(new Date(value)) });
-  node.dateTime = value;
-  return node;
-}
-
-function badge(label, variant) {
-  return element('span', { text: label, className: variant ? `cb-badge cb-badge--${variant}` : 'cb-badge' });
-}
-
-/** Title with its ID underneath, as the row header. */
-function titleCell(title, id) {
-  const cell = element('th');
-  cell.scope = 'row';
-  cell.append(element('span', { text: title, className: 'record-item-title' }), element('span', { text: id, className: 'cb-id cb-muted' }));
-  return cell;
-}
-
-function cell(...content) {
-  const node = element('td');
-  node.append(...content);
-  return node;
-}
+import { badge, cell, dateFormat, element, renderTickets, ticketTableMarkup, time, titleCell } from './tickets.js';
 
 // The API decides "current" with today's UTC date; the other labels use the same day.
 export function agreementValidity(agreement, today = new Date().toISOString().slice(0, 10)) {
@@ -58,25 +25,6 @@ function renderAgreements(container, agreements, openPdf) {
     rows.append(row);
   }
   container.querySelector('#agreement-rows').replaceChildren(rows);
-}
-
-function renderTickets(container, tickets) {
-  const rows = document.createDocumentFragment();
-  for (const ticket of tickets) {
-    const row = element('tr');
-    const resolved = ticket.status === 'resolved';
-    row.append(
-      titleCell(ticket.title, ticket.ticket_id),
-      cell(badge(resolved ? 'Resolved' : 'Open', resolved ? 'success' : 'warning')),
-      cell(time(ticket.opened_at, dateTimeFormat)),
-      cell(ticket.device_id ? element('span', { text: ticket.device_id, className: 'cb-id' })
-        : element('span', { text: 'No laptop', className: 'cb-muted' })),
-      cell(ticket.resolution ? ticket.resolution
-        : element('span', { text: resolved ? 'No resolution recorded' : 'Not resolved yet', className: 'cb-muted' })),
-    );
-    rows.append(row);
-  }
-  container.querySelector('#ticket-rows').replaceChildren(rows);
 }
 
 export function renderCustomerScreen(container, { customerId, customerService, customerRecordsService }) {
@@ -143,15 +91,8 @@ export function renderCustomerScreen(container, { customerId, customerService, c
           <tbody id="agreement-rows"></tbody>
         </table>`,
       after: '<p id="agreement-pdf-error" class="cb-error" role="alert" hidden></p>' })}
-      ${recordSectionMarkup({ id: 'customer-tickets', title: 'Support tickets', table: `
-        <table class="cb-table">
-          <caption class="cb-sr-only">Support tickets of this customer, newest first</caption>
-          <thead><tr>
-            <th scope="col">Ticket</th><th scope="col">Status</th><th scope="col">Opened</th>
-            <th scope="col">Laptop</th><th scope="col">Resolution</th>
-          </tr></thead>
-          <tbody id="ticket-rows"></tbody>
-        </table>` })}`,
+      ${recordSectionMarkup({ id: 'customer-tickets', title: 'Support tickets', table: ticketTableMarkup({
+        rowsId: 'ticket-rows', caption: 'Support tickets of this customer, newest first' }) })}`,
     render: (customer) => {
       container.querySelector('#record-title').textContent = customer.organisation_name;
       for (const field of container.querySelectorAll('[data-field]')) {
@@ -193,7 +134,7 @@ export function renderCustomerScreen(container, { customerId, customerService, c
           noun: 'support tickets',
           empty: 'No support tickets for this customer.',
           load: (signal) => customerRecordsService.tickets({ customerId, signal }),
-          render: (tickets) => renderTickets(container, tickets),
+          render: (tickets) => renderTickets(container.querySelector('#ticket-rows'), tickets),
         }),
       ];
     },

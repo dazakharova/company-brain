@@ -168,6 +168,12 @@ Details retrieve `GET /laptops/{device_id}` and its owning customer through the 
 show all eight device fields, and link to that customer. Back to laptops preserves
 the search. Unknown devices show **Laptop not found**; API, owner-lookup, and invalid
 response failures offer **Try again**. Navigation cancels pending detail requests.
+Below the owning customer, **Support tickets** lists the tickets linked to this
+laptop (`GET /laptops/{device_id}/tickets`, newest first) in the same table as on
+the customer page, without the Laptop column. The main process accepts only tickets
+whose `device_id` is exactly this laptop. The section has its own loading state,
+**No support tickets for this laptop.**, and **Unable to load support tickets**
+with **Try again**; a ticket failure never hides the laptop details.
 The integration command below also verifies this workflow and both window sizes.
 
 ## API address
@@ -244,6 +250,8 @@ columns and owner names, all statuses, full/partial/mixed-case device-ID searche
 literal wildcard and Unicode IDs, both clearing actions, loading, no results,
 empty storage/refresh, API and database outages/retry, navigation cleanup, preserved
 queries, safe rendering, stale-response protection, and both window sizes.
+On the laptop page they check that LT-1042 lists its two imported tickets newest
+first and that LT-1033 shows the empty message.
 The sample-data directory is mounted read-only only in this test stack.
 
 Guide checks verify imported policy search, revision metadata, Markdown rendering,

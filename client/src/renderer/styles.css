@@ -136,3 +136,5 @@ body { margin: 0; }
 #customer-agreements .record-row--current th { box-shadow: inset 3px 0 0 var(--cb-color-success); padding-left: 12px; }
 #customer-tickets .cb-table { min-width: 860px; }
 #customer-tickets .cb-table td:last-child { min-width: 240px; }
+#laptop-tickets .cb-table { min-width: 720px; }
+#laptop-tickets .cb-table td:last-child { min-width: 240px; }
