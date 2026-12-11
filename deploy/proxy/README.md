@@ -85,20 +85,29 @@ Then copy the new public certificate into the repository so clients can trust it
 scp <proxy>:/etc/nginx/tls/company-brain.crt deploy/proxy/company-brain.crt
 ```
 
-Clients trusting the old certificate fail until they use the new file.
+Rebuild and redistribute both desktop packages with the new public certificate.
+Clients trusting the old certificate fail until they use the new file/package.
 
 ## Client trust (Electron)
 
-The client calls the API from the Electron main process with Node's `fetch`, which does not use the operating system's certificate store. Point `NODE_EXTRA_CA_CERTS` at the certificate when starting the client. No code change is needed.
+The client calls the API from the Electron main process with Node's `fetch`.
+Its production transport loads this public certificate through a scoped Undici
+agent only for `https://vamk.net:33001`; normal hostname, expiry and chain checks
+remain enabled. This works from Finder and the Windows Start menu without changing
+OS trust or setting `NODE_EXTRA_CA_CERTS`. Desktop packages bundle the public
+certificate and default to the deployed address. See [desktop packaging](../../docs/desktop-packaging.md).
+
+For a source launch, select the deployed address through the root `.env` or shell:
 
 ```bash
 cd client
-NODE_EXTRA_CA_CERTS="$PWD/../deploy/proxy/company-brain.crt" \
 COMPANY_BRAIN_API_URL=https://vamk.net:33001 \
 npm start
 ```
 
-`COMPANY_BRAIN_API_URL` can also be set in the root `.env`. `NODE_EXTRA_CA_CERTS` must be set in the environment that starts the process; it is read once at startup and is not loaded from `.env`. On Windows PowerShell: `$env:NODE_EXTRA_CA_CERTS = "..."` before `npm start`.
+On Windows PowerShell, set `$env:COMPANY_BRAIN_API_URL = "https://vamk.net:33001"`
+before `npm start`. Packaged apps use their built-in deployed default or an optional
+`COMPANY_BRAIN_API_URL` launch-time override and disable `NODE_EXTRA_CA_CERTS` support.
 
 Before trusting the file, compare its fingerprint with the one the server presents:
 

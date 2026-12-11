@@ -144,18 +144,19 @@ From any other host MariaDB refuses with error 1130 before it checks the passwor
 **Certificate and client trust.** TLS ends at the proxy. The certificate is
 self-signed, valid until 2027-12-04, and its public part is in the repository as
 [`deploy/proxy/company-brain.crt`](../deploy/proxy/company-brain.crt). The Electron
-client makes its requests in the main process with Node's `fetch`, which ignores
-the operating system's certificate store. Start it with:
+client makes its requests in the main process with Node's `fetch` and a scoped
+Undici agent that loads this public certificate for `https://vamk.net:33001`.
+Packaged apps bundle it and use this API address by default; no environment
+variables or OS certificate installation are required. For a source launch:
 
 ```bash
 cd client
-NODE_EXTRA_CA_CERTS="$PWD/../deploy/proxy/company-brain.crt" \
 COMPANY_BRAIN_API_URL=https://vamk.net:33001 \
 npm start
 ```
 
-`NODE_EXTRA_CA_CERTS` is read only at process start and not from `.env`. Before
-trusting the file, compare its fingerprint with the server's, as described in
+The address is also configurable with `COMPANY_BRAIN_API_URL` at launch. Before updating
+the bundled certificate, compare its fingerprint with the server's, as described in
 [Client trust](../deploy/proxy/README.md#client-trust-electron).
 
 ## Operations
@@ -284,7 +285,8 @@ The certificate expires on **2027-12-04**. Create a new one on cb-proxy, reload
 Nginx, copy the public certificate into the repository and update the fingerprint
 in the proxy README:
 [new certificate](../deploy/proxy/README.md#new-certificate). Clients trusting the
-old file fail until they use the new one.
+old file fail until they use the new one. Rebuild and redistribute the desktop
+packages after updating their bundled public certificate.
 
 ## Known limitations
 

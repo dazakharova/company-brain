@@ -1,0 +1,49 @@
+appId: fi.vamk.companybrain
+productName: Company Brain
+asar: true
+npmRebuild: false
+directories:
+  output: dist
+files:
+  - src/**/*
+  - package.json
+  - '!**/.env*'
+  - '!**/*.{key,pem,p12,pfx}'
+extraResources:
+  - from: ../deploy/proxy/company-brain.crt
+    to: certificates/company-brain.crt
+artifactName: Company-Brain-${version}-${os}-${arch}.${ext}
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+mac:
+  target:
+    - target: dmg
+      arch: [arm64]
+    - target: zip
+      arch: [arm64]
+  minimumSystemVersion: '13.0'
+  identity: '-'
+  notarize: false
+  hardenedRuntime: true
+  entitlements: packaging/entitlements.mac.plist
+  entitlementsInherit: packaging/entitlements.mac.plist
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+    - target: zip
+      arch: [x64]
+  signExecutable: false
+  artifactName: Company-Brain-${version}-windows-${arch}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  deleteAppDataOnUninstall: false

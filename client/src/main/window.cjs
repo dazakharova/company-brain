@@ -1,15 +1,21 @@
-const { BrowserWindow, shell } = require('electron');
+const { app, BrowserWindow, shell } = require('electron');
 const path = require('node:path');
 const { createCustomersClient, registerCustomersIPC } = require('./customers.cjs');
 const { createLaptopsClient, registerLaptopsIPC } = require('./laptops.cjs');
 const { loadClientEnvironment } = require('./environment.cjs');
-const { registerGuidesIPC } = require('./guides.cjs');
+const { createGuidesClient, registerGuidesIPC } = require('./guides.cjs');
 const { registerExternalLinksIPC } = require('./external-links.cjs');
+const { backendApiUrl, createBackendTransport } = require('./backend.cjs');
 
 async function createWindow({ show = true } = {}) {
-  loadClientEnvironment();
-  const client = createCustomersClient();
-  const laptopClient = createLaptopsClient();
+  if (!app.isPackaged) { loadClientEnvironment(); }
+  const baseUrl = backendApiUrl({ isPackaged: app.isPackaged });
+  const transport = createBackendTransport({
+    certificateFile: app.isPackaged
+      ? path.join(process.resourcesPath, 'certificates/company-brain.crt')
+      : path.join(__dirname, '../../../deploy/proxy/company-brain.crt'),
+  });
+  const options = { baseUrl, fetchImpl: transport.fetchImpl };
   const window = new BrowserWindow({
     title: 'Company Brain',
     width: 1120,
@@ -32,14 +38,15 @@ async function createWindow({ show = true } = {}) {
   if (show) {
     window.once('ready-to-show', () => window.show());
   }
-  registerCustomersIPC(window.webContents, client);
-  registerLaptopsIPC(window.webContents, laptopClient);
-  registerGuidesIPC(window.webContents);
+  registerCustomersIPC(window.webContents, createCustomersClient(options));
+  registerLaptopsIPC(window.webContents, createLaptopsClient(options));
+  registerGuidesIPC(window.webContents, createGuidesClient(options));
+  window.webContents.once('destroyed', () => { transport.close().catch(console.error); });
   registerExternalLinksIPC(window.webContents, (url) => shell.openExternal(url));
 
   await window.loadFile(path.join(__dirname, '../renderer/index.html'));
 
-  if (process.argv.includes('--dev')) {
+  if (!app.isPackaged && process.argv.includes('--dev')) {
     window.webContents.openDevTools();
   }
   return window;

@@ -1,13 +1,19 @@
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, dialog } = require('electron');
 const { createWindow } = require('./window.cjs');
 
 function handleStartupError(error) {
   console.error('Could not start the Company Brain client:', error);
+  dialog.showErrorBox('Company Brain could not start', 'Check COMPANY_BRAIN_API_URL if you set it, or reinstall the application. If the problem continues, contact the project team.');
   app.exit(1);
 }
 
+app.setName('Company Brain');
+// Keep development cache separate from the installed app's profile.
+if (!app.isPackaged) {
+  app.setPath('userData', require('node:path').join(app.getPath('appData'), 'Company Brain Development'));
+}
+
 app.whenReady().then(() => {
-  app.setName('Company Brain');
   createWindow().catch(handleStartupError);
 
   // macOS keeps the application running after its last window closes.
