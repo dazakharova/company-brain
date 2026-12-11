@@ -298,6 +298,7 @@ old file fail until they use the new one.
 | **One copy outside the containers**, made by hand on one admin's computer. | If that computer is lost and the containers fail, there is no backup left. There is no regular off-site copy. |
 | **Restore tested only into a separate database.** A full recovery (rebuilding cb-api, unpacking the PDF archive, restoring into `company_brain`) has not been practised. | The dump and the archive are known to be complete, but the time and steps for a real recovery are not measured. |
 | **Apache and phpMyAdmin are only disabled, not removed,** on cb-api, cb-db and cb-proxy. | `systemctl enable --now apache2` on cb-api or cb-db would make phpMyAdmin public again over plain HTTP (`vamk.net:33002` or `33003`). Removing the packages is possible but has not been done. |
+| **The MariaDB root password from the school's container template is unchanged.** | root can only log in from localhost, so it requires a shell on cb-db; phpMyAdmin, which exposed a login over the internet, is disabled. |
 | **One container per role, no redundancy.** | If any container or the Proxmox host is down, the whole application is down. |
 
 ## Where to find more
