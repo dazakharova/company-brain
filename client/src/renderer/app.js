@@ -17,6 +17,7 @@ const laptopService = createLaptopsService();
 let guideDate = new Date().toISOString().slice(0, 10);
 const queries = { customers: '', devices: '', guides: '' };
 let cleanup;
+let currentRoute;
 
 function navigate({ focus = false } = {}) {
   cleanup?.();
@@ -38,6 +39,8 @@ function navigate({ focus = false } = {}) {
     match = null;
   }
   const isDetail = match && id.length > 0 && [...id].length <= 64;
+  const previousRoute = currentRoute;
+  currentRoute = { route, id: isDetail ? id : null };
   const guideDetail = parseGuideRoute(location.hash);
   const guideService = createGuidesService(undefined, guideDate);
   if (guideDetail) {
@@ -49,8 +52,21 @@ function navigate({ focus = false } = {}) {
       onQueryChange: (query) => { queries.guides = query; },
     });
   } else if (isDetail) {
+    let backCustomerId;
+    if (route === 'devices') {
+      // Remember the origin on this history entry, including Back/Forward and reload.
+      let laptopBack = history.state?.laptopBack;
+      if (laptopBack?.hash !== location.hash) {
+        laptopBack = {
+          hash: location.hash,
+          customerId: previousRoute?.route === 'customers' ? previousRoute.id : null,
+        };
+        history.replaceState({ ...history.state, laptopBack }, '');
+      }
+      backCustomerId = laptopBack.customerId;
+    }
     cleanup = route === 'devices'
-      ? renderLaptopScreen(screen, { deviceId: id, laptopService, customerService })
+      ? renderLaptopScreen(screen, { deviceId: id, laptopService, customerService, backCustomerId })
       : renderCustomerScreen(screen, { customerId: id, customerService, customerRecordsService });
   } else if (['', '#customers', '#devices', '#screen'].includes(location.hash)) {
     const options = {

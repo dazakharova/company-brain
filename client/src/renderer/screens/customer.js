@@ -28,6 +28,7 @@ function renderAgreements(container, agreements, openPdf) {
 }
 
 export function renderCustomerScreen(container, { customerId, customerService, customerRecordsService }) {
+  const events = new AbortController();
   let sections = [];
   let pdfRequests = new AbortController();
   const stopSections = () => {
@@ -104,7 +105,11 @@ export function renderCustomerScreen(container, { customerId, customerService, c
         const device = document.createElement('th');
         device.scope = 'row';
         device.className = 'cb-id';
-        device.textContent = laptop.device_id;
+        const link = document.createElement('a');
+        link.className = 'laptop-row-link';
+        link.href = `#devices/${encodeURIComponent(laptop.device_id)}`;
+        link.textContent = laptop.device_id;
+        device.append(link);
         row.append(device);
         for (const value of [`${laptop.manufacturer} ${laptop.model}`, laptop.serial_number,
           laptop.operating_system, laptop.site]) {
@@ -139,7 +144,16 @@ export function renderCustomerScreen(container, { customerId, customerService, c
       ];
     },
   });
+  container.querySelector('#laptop-rows').addEventListener('click', (event) => {
+    if (event.defaultPrevented || event.button !== 0
+      || event.target.closest('a, button, input, select, textarea')
+      || window.getSelection()?.isCollapsed === false) {
+      return;
+    }
+    event.target.closest('tr')?.querySelector('a').click();
+  }, { signal: events.signal });
   return () => {
+    events.abort();
     stopRecord();
     stopSections();
   };

@@ -28,6 +28,8 @@ module.exports = async function checkLaptopDetails({ window, run, check, waitFor
     `clicking laptop ${selector} opens all agreed API fields and its owning customer`);
     await check("document.activeElement.id === 'screen' && document.querySelector('nav [aria-current=page]').hash === '#devices'",
       'laptop details focus the main content and retain the Devices navigation marker');
+    await check("document.querySelector('#record-back').hash === '#devices' && document.querySelector('#record-back span').textContent === 'Back to laptops'",
+      'opening a laptop from the laptop list keeps Back to laptops');
     await back();
   }
   await check("document.querySelector('input').value === '  lT-1042  ' && document.querySelectorAll('#laptop-rows tr').length === 1",
@@ -61,6 +63,8 @@ module.exports = async function checkLaptopDetails({ window, run, check, waitFor
   await check("document.querySelector('h1').textContent === 'West Quay Accounting'", 'owning customer link opens the correct customer');
   await run('history.back()');
   await waitFor("!!document.querySelector('#laptop-details') && (" + settled + ')');
+  await check("document.querySelector('#record-back').hash === '#devices'",
+    'history Back from the owner preserves the original laptop-list return destination');
   await back();
 
   for (const hash of ['#devices/UNKNOWN-999', '#devices/lt-1042']) {
