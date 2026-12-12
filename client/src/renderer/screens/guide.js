@@ -2,11 +2,12 @@ import { renderMarkdown } from '../markdown.js';
 import { guideRoute, resolveGuideLink } from '../guide-links.js';
 import { revisionText } from './guides.js';
 
-export function renderGuideScreen(container, { guideService, route }) {
+export function renderGuideScreen(container, { guideService, route, onDate = new Date().toISOString().slice(0, 10) }) {
   container.innerHTML = `
     <section class="guide-screen cb-stack" aria-labelledby="guide-title">
       <a class="cb-button record-back" href="#guides">Back to search results</a>
       <h1 id="guide-title">Support guide</h1>
+      <p id="guide-selected-date" class="cb-muted"></p>
       <p id="guide-reader-status" class="cb-sr-only" role="status" aria-live="polite"></p>
       <div id="guide-reader" aria-busy="true">
         <div id="guide-reader-state" class="cb-state">
@@ -23,6 +24,7 @@ export function renderGuideScreen(container, { guideService, route }) {
     </section>`;
   const find = (selector) => container.querySelector(selector);
   const heading = find('#guide-title');
+  find('#guide-selected-date').textContent = `Effective on ${onDate} (UTC)`;
   const reader = find('#guide-reader');
   const state = find('#guide-reader-state');
   const message = find('#guide-reader-message');
@@ -69,8 +71,8 @@ export function renderGuideScreen(container, { guideService, route }) {
       if (guide === null) {
         heading.textContent = 'Guide not found';
         message.textContent = route.kind === 'path'
-          ? 'This guide link is broken or its target is no longer published.'
-          : 'This guide does not exist or is no longer published.';
+          ? 'This guide link is broken or its target is not effective on the selected date.'
+          : 'This guide does not exist or is not effective on the selected date.';
         status.textContent = 'Guide not found';
       } else {
         heading.textContent = guide.title;

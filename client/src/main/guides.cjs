@@ -4,7 +4,7 @@ const date = (value) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(
 function isMetadata(guide) {
   return guide && ['guide_id', 'title', 'version', 'source_path'].every(
     (field) => typeof guide[field] === 'string' && guide[field].length > 0,
-  ) && guide.status === 'published' && date(guide.effective_from)
+  ) && ['published', 'archived'].includes(guide.status) && date(guide.effective_from)
     && (guide.effective_until === null || date(guide.effective_until))
     && (guide.updated === null || date(guide.updated));
 }

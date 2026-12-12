@@ -196,7 +196,7 @@ The primary key is **`(guide_id, version)`**, not `guide_id` alone. The sample p
 | `GUIDE-101` | `2.0` | `published` | `2026-11-16` | `NULL` | Current pickup point: Office B |
 | `GUIDE-101` | `3.0` | `draft` | `NULL` | `NULL` | Proposed pickup point: Office C; not effective |
 
-Ordinary searches include only `published` revisions whose effective period contains the requested date. Historical searches may explicitly include `archived` revisions valid on that date. Drafts never supply current guidance. Select revisions by status and dates, rather than by the largest version string. Publishing or importing revisions must reject overlapping effective periods among published or archived revisions of the same guide; enforce this in a transaction in the application.
+Ordinary searches include only `published` revisions whose effective period contains the requested date. An `on_date` before today in UTC also includes `archived` revisions valid on that date. Drafts are always excluded. Select revisions by status and dates, rather than by the largest version string. Publishing or importing revisions must reject overlapping effective periods among published or archived revisions of the same guide; enforce this in a transaction in the application.
 
 Retain `source_path` to resolve relative links in Markdown. For example, `after-hours-support.md` inside a guide under `guides/current/` resolves to `guides/current/after-hours-support.md`. Use the matching database row to open the target guide and render headings, lists, and links in the client. The source path is import and link metadata; it is not a second editable copy of the guide body.
 

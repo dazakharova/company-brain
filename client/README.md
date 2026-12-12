@@ -254,7 +254,12 @@ On the laptop page they check that LT-1042 lists its two imported tickets newest
 first and that LT-1033 shows the empty message.
 The sample-data directory is mounted read-only only in this test stack.
 
-Guide checks verify imported policy search, revision metadata, Markdown rendering,
+Support guides has an **Effective on (UTC)** date selector and a **Today** button.
+The date persists through readers, relative links and return navigation. Past dates
+include effective archived revisions; drafts are always excluded. For scenario 3,
+select `2026-11-12` and search `loan` or `Office A`, then select Today for Office B.
+
+Guide checks verify historical/current policy search, revision metadata, Markdown rendering,
 loan-policy → after-hours navigation, retained results, safe HTML/link handling,
 missing targets, API recovery and request cleanup. The disposable tests also
 exercise stored lists, heading links and the restricted external-link opener.
