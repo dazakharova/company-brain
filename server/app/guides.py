@@ -47,11 +47,11 @@ def list_guides(on_date: date, query: str = "") -> list[GuideMetadata]:
     """
     sql = f"SELECT {_METADATA} FROM support_guides WHERE {_EFFECTIVE}"
     parameters = [on_date, on_date]
-    term = query.strip().lower()
+    term = query.strip().lower().replace("-", " ")
     if term:
         pattern = "%" + term.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%"
-        sql += " AND (LOWER(title) LIKE %s ESCAPE '!'"
-        sql += " OR LOWER(content_markdown) LIKE %s ESCAPE '!')"
+        sql += " AND (LOWER(REPLACE(title, '-', ' ')) LIKE %s ESCAPE '!'"
+        sql += " OR LOWER(REPLACE(content_markdown, '-', ' ')) LIKE %s ESCAPE '!')"
         parameters.extend([pattern, pattern])
     sql += " ORDER BY guide_id"
     with connect_database() as connection, connection.cursor(DictCursor) as cursor:
