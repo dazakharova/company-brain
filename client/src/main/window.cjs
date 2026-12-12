@@ -3,6 +3,7 @@ const path = require('node:path');
 const { createAgreementsClient, createPdfOpener, registerAgreementsIPC } = require('./agreements.cjs');
 const { createCustomersClient, registerCustomersIPC } = require('./customers.cjs');
 const { createLaptopsClient, registerLaptopsIPC } = require('./laptops.cjs');
+const { createTicketsClient, registerTicketsIPC } = require('./tickets.cjs');
 const { loadClientEnvironment } = require('./environment.cjs');
 const { createGuidesClient, registerGuidesIPC } = require('./guides.cjs');
 const { registerExternalLinksIPC } = require('./external-links.cjs');
@@ -44,6 +45,7 @@ async function createWindow({ show = true } = {}) {
   }
   registerCustomersIPC(window.webContents, createCustomersClient(options));
   registerLaptopsIPC(window.webContents, createLaptopsClient(options));
+  registerTicketsIPC(window.webContents, createTicketsClient(options));
   registerAgreementsIPC(window.webContents, createAgreementsClient(options), pdfOpener);
   registerGuidesIPC(window.webContents, createGuidesClient(options));
   // The window owns this transport; IPC adapters cancel requests on destruction.

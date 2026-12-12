@@ -29,6 +29,10 @@ contextBridge.exposeInMainWorld('desktop', {
     get: (deviceId, requestId) => ipcRenderer.invoke('laptop-tickets:get', deviceId, requestId),
     cancel: (requestId) => ipcRenderer.send('laptop-tickets:cancel', requestId),
   },
+  tickets: {
+    get: (ticketId, requestId) => ipcRenderer.invoke('tickets:get', ticketId, requestId),
+    cancel: (requestId) => ipcRenderer.send('tickets:cancel', requestId),
+  },
   guides: {
     list: (options, requestId) => ipcRenderer.invoke('guides:list', options, requestId),
     get: (options, requestId) => ipcRenderer.invoke('guides:get', options, requestId),
