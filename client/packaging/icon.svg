@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>Company Brain — connected knowledge</title>
+  <!-- Fallback colours allow standalone previews. The exporter reads tokens.css. -->
+  <defs>
+    <radialGradient id="hub-glow">
+      <stop offset="0" stop-color="var(--cb-color-primary, #b54723)" stop-opacity="0.24"/>
+      <stop offset="1" stop-color="var(--cb-color-primary, #b54723)" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect x="46" y="50" width="908" height="906" rx="164" fill="var(--cb-color-rail, #152b3c)"/>
+  <circle cx="503" cy="428" r="168" fill="url(#hub-glow)"/>
+  <g fill="none" stroke="var(--cb-color-rail-text, #c3cfda)" stroke-width="18" stroke-linecap="round">
+    <path d="M503 428 269 358 M503 428 743 401 M503 428 338 635 M503 428 642 658"/>
+    <path d="M269 358 338 635 642 658"/>
+  </g>
+  <circle cx="269" cy="358" r="65" fill="var(--cb-color-surface, #ffffff)"/>
+  <circle cx="743" cy="401" r="44" fill="var(--cb-color-control-border, #7d8b9b)"/>
+  <circle cx="338" cy="635" r="58" fill="var(--cb-color-muted, #566577)"/>
+  <circle cx="642" cy="658" r="62" fill="var(--cb-color-surface, #ffffff)"/>
+  <circle cx="503" cy="428" r="86" fill="var(--cb-color-primary, #b54723)"/>
+</svg>

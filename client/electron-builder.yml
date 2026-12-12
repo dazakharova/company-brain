@@ -1,5 +1,6 @@
 appId: fi.vamk.companybrain
 productName: Company Brain
+icon: packaging/icon.png
 asar: true
 npmRebuild: false
 directories:
