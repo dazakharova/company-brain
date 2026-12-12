@@ -45,7 +45,8 @@ def guides(
         str,
         Query(
             description=(
-                "Case-insensitive literal substring of title or Markdown content. "
+                "Case-insensitive substring of title or Markdown content, treating "
+                "hyphens (-) and spaces as equivalent. SQL wildcard characters are literal. "
                 "Surrounding whitespace is ignored; omit or leave blank to list all."
             ),
         ),

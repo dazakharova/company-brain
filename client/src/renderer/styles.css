@@ -129,3 +129,14 @@ body { margin: 0; }
   .app-shell { display: block; }
   #screen { padding: 0; }
 }
+.record-section [data-role="body"] { min-width: 0; }
+.record-section .cb-table tbody th { min-width: 200px; }
+.record-section .cb-table tbody th > span { display: block; }
+.record-section .cb-table tbody th .cb-id { font-weight: 400; }
+#customer-agreements .cb-table td:nth-child(3) { white-space: nowrap; }
+#customer-agreements .record-row--current { background: var(--cb-color-success-soft); }
+#customer-agreements .record-row--current th { box-shadow: inset 3px 0 0 var(--cb-color-success); padding-left: 12px; }
+#customer-tickets .cb-table { min-width: 860px; }
+#customer-tickets .cb-table td:last-child { min-width: 240px; }
+#laptop-tickets .cb-table { min-width: 720px; }
+#laptop-tickets .cb-table td:last-child { min-width: 240px; }

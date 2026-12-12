@@ -1,4 +1,4 @@
-const { apiEndpoint, getRecord, isLaptop, registerDetailIPC } = require('./records.cjs');
+const { apiEndpoint, getRecord, isLaptop, isTicket, registerDetailIPC } = require('./records.cjs');
 
 function laptopsEndpoint(baseUrl) {
   return apiEndpoint('laptops', baseUrl);
@@ -10,6 +10,12 @@ function createLaptopsClient({ baseUrl, fetchImpl = fetch, timeoutMs = 10000 } =
     get: ({ deviceId, signal }) => getRecord(endpoint, deviceId, {
       fetchImpl, timeoutMs, signal,
       validate: (laptop) => isLaptop(laptop) && laptop.device_id === deviceId,
+    }),
+    // Only tickets linked to exactly this laptop; null for an unknown laptop (HTTP 404).
+    tickets: ({ deviceId, signal }) => getRecord(endpoint, deviceId, {
+      fetchImpl, timeoutMs, signal, suffix: '/tickets',
+      validate: (tickets) => Array.isArray(tickets)
+        && tickets.every((ticket) => isTicket(ticket, { device_id: deviceId })),
     }),
     async list({ query = '', signal } = {}) {
       const url = new URL(endpoint);
@@ -35,6 +41,7 @@ function createLaptopsClient({ baseUrl, fetchImpl = fetch, timeoutMs = 10000 } =
 
 function registerLaptopsIPC(webContents, client = createLaptopsClient()) {
   registerDetailIPC(webContents, 'laptops', (id, signal) => client.get({ deviceId: id, signal }));
+  registerDetailIPC(webContents, 'laptop-tickets', (id, signal) => client.tickets({ deviceId: id, signal }));
   const requests = new Map();
   const cancelAll = () => {
     for (const controller of requests.values()) {

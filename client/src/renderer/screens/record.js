@@ -94,6 +94,88 @@ export function renderRecordScreen(container, {
   };
 }
 
+/** Static markup for a record section; loadRecordSection fills it in. */
+export function recordSectionMarkup({ id, title, table, after = '' }) {
+  return `
+    <section id="${id}" class="cb-section record-section" aria-labelledby="${id}-title">
+      <h2 id="${id}-title">${title}</h2>
+      <div data-role="body" aria-busy="true">
+        <p data-role="message" class="cb-muted"></p>
+        <div data-role="failure" class="cb-state" hidden>
+          <p data-role="error" class="cb-error" role="alert"></p>
+          <button data-role="retry" class="cb-button" type="button">Try again</button>
+        </div>
+        <div data-role="content" class="cb-table-scroll" tabindex="0" role="region" aria-label="${title}" hidden>
+          ${table}
+        </div>
+      </div>
+      ${after}
+    </section>`;
+}
+
+/**
+ * Load one section of a record page with its own loading, empty, error, and
+ * retry states, so a failing section never hides the rest of the record.
+ * @returns {() => void} Cancels the request and removes listeners.
+ */
+export function loadRecordSection(section, { noun, empty, load, render }) {
+  const [body, message, failure, error, retry, content] = ['body', 'message', 'failure', 'error', 'retry', 'content']
+    .map((role) => section.querySelector(`[data-role="${role}"]`));
+  const events = new AbortController();
+  let controller;
+  let requestId = 0;
+  let disposed = false;
+
+  async function loadSection() {
+    controller?.abort();
+    controller = new AbortController();
+    const id = ++requestId;
+    content.hidden = true;
+    failure.hidden = true;
+    error.textContent = '';
+    message.hidden = false;
+    message.textContent = `Loading ${noun}…`;
+    body.setAttribute('aria-busy', 'true');
+    try {
+      const items = await load(controller.signal);
+      if (disposed || id !== requestId) {
+        return;
+      }
+      // null means the customer vanished between requests: not an empty list.
+      if (!Array.isArray(items)) {
+        throw new Error('Record not found');
+      }
+      if (items.length === 0) {
+        message.textContent = empty;
+      } else {
+        render(items);
+        message.hidden = true;
+        content.hidden = false;
+      }
+    } catch {
+      if (disposed || id !== requestId) {
+        return;
+      }
+      message.hidden = true;
+      error.textContent = `Unable to load ${noun}`;
+      failure.hidden = false;
+    } finally {
+      if (!disposed && id === requestId) {
+        body.setAttribute('aria-busy', 'false');
+      }
+    }
+  }
+
+  retry.addEventListener('click', loadSection, { signal: events.signal });
+  loadSection();
+  return () => {
+    disposed = true;
+    requestId += 1;
+    controller?.abort();
+    events.abort();
+  };
+}
+
 export function laptopStatus(status) {
   const badge = document.createElement('span');
   badge.className = 'cb-badge';
