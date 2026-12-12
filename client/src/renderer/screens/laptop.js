@@ -1,12 +1,12 @@
 import { laptopStatus, loadRecordSection, recordSectionMarkup, renderRecordScreen } from './record.js';
 import { renderTickets, ticketTableMarkup } from './tickets.js';
 
-export function renderLaptopScreen(container, { deviceId, laptopService, customerService }) {
+export function renderLaptopScreen(container, { deviceId, laptopService, customerService, backCustomerId }) {
   let stopTickets = () => {};
   const stopRecord = renderRecordScreen(container, {
     title: 'Laptop',
-    backHref: '#devices',
-    backLabel: 'Back to laptops',
+    backHref: backCustomerId ? `#customers/${encodeURIComponent(backCustomerId)}` : '#devices',
+    backLabel: backCustomerId ? 'Back to customer' : 'Back to laptops',
     load: async (signal) => {
       const laptop = await laptopService.get({ deviceId, signal });
       if (laptop === null) {
@@ -47,6 +47,9 @@ export function renderLaptopScreen(container, { deviceId, laptopService, custome
       const owner = container.querySelector('#laptop-owner');
       owner.textContent = customer.organisation_name;
       owner.href = `#customers/${encodeURIComponent(laptop.customer_id)}`;
+      if (backCustomerId === customer.customer_id) {
+        container.querySelector('#record-back span').textContent = `Back to ${customer.organisation_name}`;
+      }
 
       // Tickets load after the laptop exists, with their own states.
       stopTickets();

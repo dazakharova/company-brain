@@ -7,8 +7,9 @@ records from FastAPI and MariaDB:
   Search by full or partial organisation name or customer ID. Click anywhere on a
   customer row to open its details; keyboard users can focus the organisation name
   and press Enter. The detail page shows its name, ID, support email, site, and
-  associated laptops from `GET /customers/{customer_id}`. Laptop IDs remain plain
-  text; individual laptop pages are outside this task's scope.
+  associated laptops from `GET /customers/{customer_id}`. Click a laptop row or
+  focus its device-ID link and press Enter to open that laptop's details.
+  The laptop's back button returns to this customer and displays its name.
   Below the laptops, the page lists the customer's **support agreements**
   (`GET /customers/{customer_id}/agreements`: title, agreement ID, support plan,
   validity period, and a Current/Expired/Upcoming label; only the agreement the
@@ -166,7 +167,9 @@ nothing and displays **Unable to open the PDF for <ID>. Try again.**
 Open a laptop by clicking its row or pressing Enter on its device-ID link.
 Details retrieve `GET /laptops/{device_id}` and its owning customer through the API,
 show all eight device fields, and link to that customer. Back to laptops preserves
-the search. Unknown devices show **Laptop not found**; API, owner-lookup, and invalid
+the search when opened from the laptop list; opening from a customer instead offers
+**Back to <customer name>**. Direct laptop links return to the laptop list.
+Unknown devices show **Laptop not found**; API, owner-lookup, and invalid
 response failures offer **Try again**. Navigation cancels pending detail requests.
 Below the owning customer, **Support tickets** lists the tickets linked to this
 laptop (`GET /laptops/{device_id}/tickets`, newest first) in the same table as on

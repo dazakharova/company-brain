@@ -43,8 +43,43 @@ module.exports = async function checkCustomerDetails({ window, run, check, waitF
       && document.querySelector('#laptop-rows').textContent.includes('In repair')`,
     'associated laptops contain only this customer’s persisted devices, including repair status');
   }
-  await check("!document.querySelector('#customer-laptops a') && document.querySelector('nav [aria-current=page]').hash === '#customers'",
-    'customer details retain plain-text laptop IDs and the active Customers marker');
+  await check(`[...document.querySelectorAll('#laptop-rows tr')].every(row =>
+    row.querySelector('a').hash === '#devices/' + encodeURIComponent(row.querySelector('th').textContent))
+    && document.querySelector('nav [aria-current=page]').hash === '#customers'`,
+  'each customer laptop has its own native details link and Customers remains active');
+
+  const customerSettled = `location.hash === '#customers/CUST-002'
+    && !!document.querySelector('#customer-details') && (${settled})`;
+  const deviceId = await run("document.querySelector('#laptop-rows a').textContent");
+  const deviceSettled = `location.hash === ${JSON.stringify('#devices/' + encodeURIComponent(deviceId))}
+    && !!document.querySelector('#laptop-details') && (${settled})`;
+  for (const selector of ['a', 'tr', 'th', 'td:nth-child(2)', 'td:nth-child(3)',
+    'td:nth-child(4)', 'td:nth-child(5)', 'td:nth-child(6)']) {
+    await run(`document.querySelector('#laptop-rows ${selector}').click()`);
+    await waitFor(deviceSettled);
+    await check(`document.querySelector('h1').textContent === ${JSON.stringify(deviceId)}
+      && document.querySelector('#laptop-owner').hash === '#customers/CUST-002'
+      && document.querySelector('#record-back').hash === '#customers/CUST-002'
+      && document.querySelector('#record-back span').textContent === 'Back to West Quay Accounting'
+      && document.querySelector('nav [aria-current=page]').hash === '#devices'`,
+    `clicking customer laptop ${selector} opens that laptop and its correct owner`);
+    await run("document.querySelector('#record-back').click()");
+    await waitFor(customerSettled);
+  }
+  await run("document.querySelector('#laptop-rows a').focus()");
+  await window.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Return' });
+  await window.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Return' });
+  await waitFor(deviceSettled);
+  await check(`document.querySelector('h1').textContent === ${JSON.stringify(deviceId)}`,
+    'keyboard Enter on a customer laptop link opens its details');
+  await run('history.back()');
+  await waitFor(customerSettled);
+  await run('history.forward()');
+  await waitFor(deviceSettled);
+  await check("document.querySelector('#record-back').hash === '#customers/CUST-002'",
+    'history Forward preserves the laptop’s customer return destination');
+  await run("document.querySelector('#record-back').click()");
+  await waitFor(customerSettled);
 
   if (process.env.CUSTOMERS_DISPOSABLE_TEST === '1') {
     const sectionsSettled = `['customer-agreements', 'customer-tickets'].every((id) =>
