@@ -1,0 +1,86 @@
+name: Client test packages
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'client/**'
+      - 'deploy/proxy/company-brain.crt'
+      - '.github/workflows/client-packages.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'client/**'
+      - 'deploy/proxy/company-brain.crt'
+      - '.github/workflows/client-packages.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: client-packages-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    name: Package ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macOS-arm64
+            runner: macos-15
+            command: dist:mac
+          - platform: Windows-x64
+            runner: windows-2025
+            command: dist:win
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: client/.nvmrc
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Unit and HTTP tests
+        run: npm test
+      - name: Build private test packages
+        run: npm run ${{ matrix.command }}
+      - name: Inspect and launch the packaged app
+        run: npm run test:package
+      - name: Record verification host
+        shell: bash
+        run: |
+          node -e "const os = require('node:os'); console.log(JSON.stringify({ platform: os.platform(), architecture: os.arch(), release: os.release(), version: os.version() }, null, 2))" > dist/verification-host.json
+      - name: Upload packages
+        uses: actions/upload-artifact@v7
+        with:
+          name: Company-Brain-${{ matrix.platform }}
+          path: |
+            client/dist/*.dmg
+            client/dist/*.zip
+            client/dist/*.exe
+            client/dist/verification-host.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload test screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: package-check-${{ matrix.platform }}
+          path: client/test-results/packaged/
+          if-no-files-found: ignore
+          retention-days: 7

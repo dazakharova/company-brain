@@ -40,13 +40,18 @@ customer or the other section. There is no mock data fallback.
 
 ## Setup
 
+For installation without development tools and private macOS/Windows test builds,
+see [Desktop packaging](../docs/desktop-packaging.md) and the
+[main README installation steps](../README.md#install-the-desktop-app-for-testing).
+
 Requires Node.js **22.13+ (22.x) or 24+**, npm, and a graphical desktop session.
 Internet access is needed to install dependencies and download Electron.
 Start the API/database and initialise customer storage as described in the
 [root README](../README.md). AWS credentials are not required.
 To populate the lists, run `make db-migrate` and
-`make import ONLY="customers laptops guides"` from the repository root. `make seed`
-populates only customers; it does not create laptop records.
+`make import ONLY="customers laptops agreements tickets guides"` from the repository
+root. `make seed` populates only customers; it does not create laptop records,
+agreements or tickets.
 
 From the repository root:
 
@@ -66,6 +71,12 @@ Run from `client/`:
 | --- | --- |
 | `npm start` | Launch the app. |
 | `npm run dev` | Launch with Developer Tools. |
+| `npm run dist:mac` | Build an ad-hoc signed Apple Silicon DMG and ZIP on macOS. |
+| `npm run dist:win` | Build an unsigned Windows x64 installer and portable ZIP. |
+| `npm run test:package` | Inspect and test the actual packaged app on its target platform with disposable local fixtures. |
+| `npm run test:package -- --deployed` | Read-only packaged workflow checks against the deployed HTTPS backend. |
+| `npm run test:package -- --deployed --require-pdf-viewer` | Also require the system PDF viewer to accept an agreement downloaded by the packaged app. |
+| `npm run test:backend` | Check deployed API endpoints and bundled certificate trust in Electron. |
 | `npm run lint` | Check JavaScript with ESLint. |
 | `npm run lint:fix` | Apply automatic lint fixes. |
 | `npm test` | Test HTTP encoding, configuration, record, agreement, and ticket validation, PDF download checks and temporary files, IPC restrictions, guide links, errors, timeouts, and cancellation. |
@@ -181,7 +192,12 @@ The integration command below also verifies this workflow and both window sizes.
 
 ## API address
 
-Electron automatically reads `COMPANY_BRAIN_API_URL` from the repository root
+**Installed packages** default to `https://vamk.net:33001`. An optional
+`COMPANY_BRAIN_API_URL` environment variable overrides the address for that launch.
+Packages do not read the repository `.env` or save an API address in the user profile.
+See [packaged configuration and certificate trust](../docs/desktop-packaging.md#backend-configuration).
+
+**Source launches** (`npm start`) automatically read `COMPANY_BRAIN_API_URL` from the repository root
 `.env`, using the same file you copy from `.env.example` for local setup:
 
 ```dotenv
@@ -193,7 +209,8 @@ CLIENT_TEST_API_PORT=18007
 Keep the API URL's local port in sync with `API_PORT`. HTTP and HTTPS base URLs
 are supported, including a reverse proxy path prefix. Credentials, query strings,
 and fragments are rejected. If `.env` or the setting is absent, the API URL
-defaults to `http://127.0.0.1:8000`. Restart Electron after changing the value.
+defaults to `http://127.0.0.1:8000`. Restart Electron after changing `.env`.
+Source launches use a separate **Company Brain Development** cache/profile.
 
 Shell environment values take precedence over `.env`, so you can select another
 API for one launch. macOS/Linux:
@@ -214,6 +231,10 @@ only `COMPANY_BRAIN_API_URL` and `CLIENT_TEST_API_PORT` from the shared `.env`;
 database credentials and internal test switches are not loaded by the client.
 The file path is resolved from the client source, independent of the shell's
 working directory.
+The public certificate for `https://vamk.net:33001` is trusted automatically by
+the production transport in source and packaged launches. No `NODE_EXTRA_CA_CERTS`
+is needed. Trust is scoped to that exact origin; other HTTPS servers must have
+normally trusted certificates. Never disable TLS verification.
 If the API or database is unavailable, the view preserves the query, displays
 **Unable to load customers**, and offers **Try again**. An empty successful
 response displays **No matching customers** (or **No customers yet** for the full

@@ -63,6 +63,8 @@ body { margin: 0; }
   padding: var(--cb-space-8);
   background: var(--cb-color-surface);
 }
+/* Navigation and the skip link focus this landmark; controls keep their own rings. */
+#screen:focus { outline: none; }
 .skip-link {
   position: fixed;
   top: -80px;

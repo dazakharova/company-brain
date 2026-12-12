@@ -1,5 +1,123 @@
 # Company Brain
 
+## Install the desktop app for testing
+
+These packages are for private project testing. **First obtain or build a package
+using one of the options below, then follow the installation steps for your OS.**
+Building generates the DMG/EXE; installing uses that already-generated file.
+
+People installing a ready-made package do **not** need Node.js, npm, Docker, the
+source repository, an Apple Developer subscription, or a paid signing certificate.
+Internet access to the deployed backend is required.
+
+### Get a ready-made package
+
+Ask the project team for the test build and version to use. The team can share the
+DMG/EXE directly, or provide a link to a successful GitHub Actions run:
+
+1. In this repository on GitHub, open **Actions → Client test packages**.
+2. Select the successful run for the branch/commit the team wants tested.
+3. Under **Artifacts**, download **Company-Brain-macOS-arm64** for an Apple Silicon
+   Mac, or **Company-Brain-Windows-x64** for a Windows 11 x64 PC. Sign in with an
+   account that has access to the repository.
+4. Extract the downloaded artifact ZIP. Inside it, find the `.dmg` or `.exe` to
+   install; the other ZIP inside is the alternative portable application package.
+
+Artifacts are available for seven days after a successful workflow run. They only
+exist after the packaging workflow has been pushed and run successfully; if none
+are available, ask the team for a package or build one using the next section.
+There is no separately published release/download page configured.
+
+### Build a package yourself
+
+Only the person **building** needs the [source checkout](#get-a-local-copy),
+Node.js **22.13+ (22.x) or 24+**, npm and internet access to download build tools.
+On macOS, install Apple's free Command Line Tools if needed
+(`xcode-select --install`). No paid signing account/certificate is required.
+
+From the repository root, on **macOS Apple Silicon**, run in Terminal:
+
+```sh
+cd client
+npm ci
+npm run dist:mac
+```
+
+From the repository root, on **Windows 11 x64**, run in PowerShell:
+
+```powershell
+cd client
+npm ci
+npm run dist:win
+```
+
+If PowerShell blocks `npm.ps1`, use `npm.cmd` instead of `npm` in these commands.
+You can also generate the Windows package on your Apple Silicon Mac: after
+`npm ci` in `client/`, run `npm run dist:win`. It still needs testing on Windows.
+
+The build creates files in **`client/dist/` on the builder's computer**. These
+generated files are ignored by Git, so cloning/pulling the repository does not
+download an installer. Share the generated DMG/EXE with testers; each tester does
+not have to build it again.
+
+The current source version is **0.1.0**, declared in
+[`client/package.json`](client/package.json). For this version, the outputs are:
+
+| Target | Installer in `client/dist/` | ZIP alternative in `client/dist/` |
+| --- | --- | --- |
+| macOS Apple Silicon | `Company-Brain-0.1.0-mac-arm64.dmg` | `Company-Brain-0.1.0-mac-arm64.zip` |
+| Windows 11 x64 | `Company-Brain-0.1.0-windows-x64.exe` | `Company-Brain-0.1.0-windows-x64.zip` |
+
+The builder inserts the version into filenames automatically; you do not supply
+it in a command. Run `npm pkg get version` from `client/` to check the version in
+your checkout. Below, **`<version>` means the number already present in the file
+you received or built**, such as `0.1.0`; there is nothing to rename or guess.
+Use the test build supplied by the team, rather than choosing an unrelated CI run.
+For validation commands and build details, see [Desktop packaging](docs/desktop-packaging.md).
+
+### macOS — Apple Silicon (M1/M2/M3/M4 and later)
+
+Requires **macOS 13.0 or newer** on arm64; see the
+[verification record](docs/desktop-packaging.md#verification-record) for versions actually tested.
+
+1. Open `Company-Brain-<version>-mac-arm64.dmg`.
+2. Drag **Company Brain** into **Applications**, eject the disk image, then open
+   **Company Brain** from Applications or Finder.
+3. This build is ad-hoc signed and not notarized. If macOS blocks the first launch,
+   try opening it once, then go to **System Settings → Privacy & Security → Open
+   Anyway**, confirm and authenticate if requested. Approve only the team's build.
+   This is an exception for that app; do not disable Gatekeeper globally.
+
+The ZIP is an alternative: extract it and move **Company Brain.app** into Applications.
+No Rosetta is needed. See [Apple's opening instructions](https://support.apple.com/en-us/102445).
+
+### Windows 11 — x64
+
+1. Run `Company-Brain-<version>-windows-x64.exe`.
+2. The installer is unsigned. If SmartScreen displays **Windows protected your
+   PC**, choose **More info → Run anyway** if available and you recognize the team's build.
+3. Install for your current user, then launch **Company Brain** from the Start
+   menu or desktop shortcut. Administrator access is normally unnecessary.
+
+Alternatively, extract the **entire** `Company-Brain-<version>-windows-x64.zip`
+to a writable folder and run **Company Brain.exe** there. Keep its supporting
+files together. Windows on ARM is outside this package's verification scope.
+School-managed policies or Smart App Control may block the build without offering
+an exception; use an approved test computer or ask its administrator. See
+[Microsoft's signing guidance](https://learn.microsoft.com/windows/apps/package-and-deploy/code-signing-options).
+
+### Connect to the backend
+
+The installed app defaults to **`https://vamk.net:33001`** and includes the public
+certificate needed for that backend. No `.env`, terminal command, certificate
+installation or server change is needed. For an optional launch-time API override,
+see [backend configuration](docs/desktop-packaging.md#backend-configuration).
+
+To remove the app, move it from Applications to Trash on macOS, or use
+**Settings → Apps → Installed apps → Company Brain → Uninstall** on Windows.
+The app's Chromium cache remains in your user profile; see
+[profile locations](docs/desktop-packaging.md#backend-configuration) to remove it too.
+
 ## Project structure
 
 ```text
@@ -76,7 +194,7 @@ Start the API/database and initialise customer storage using the instructions be
 before launching the client. No AWS credentials are needed. The first install needs
 internet access to download npm packages and the Electron binary.
 
-The client reads `COMPANY_BRAIN_API_URL` from the repository root `.env` at
+When running from source, the client reads `COMPANY_BRAIN_API_URL` from the repository root `.env` at
 startup, defaulting to `http://127.0.0.1:8000` if it is absent. Set that URL to
 match the local `API_PORT`, or to your hosted API address. Shell environment
 values override `.env` (for example,
