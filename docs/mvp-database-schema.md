@@ -2,24 +2,9 @@
 
 This design covers the five core areas in the project requirements: customers, laptops, support tickets, PDF support agreements, and Markdown support guides. It uses the MariaDB database already configured in the project.
 
-**Implementation status:** all five tables are defined in versioned migrations:
-`0001_customers` and `0002_mvp_tables`. The customer definition still matches
-`docs/images/customer-schema.png`. See [Database migrations](database-migrations.md)
-to apply the schema locally or on the server. The [admin importer](data-import.md)
-loads all five datasets. The [customer listing/search/details API](customer-api.md),
-customer listing screen, and [laptop listing/search/details API](laptop-api.md)
-are implemented. Customer details include associated laptops. The customer details
-and laptop screens and the other APIs/screens remain separate work.
-
-## Table overview
-
-| Table | Purpose | Status |
-| --- | --- | --- |
-| `customers` | Customer organisations and their support contact details | Implemented |
-| `laptops` | Customer laptop registry | Implemented |
-| `support_tickets` | Customer support history, optionally linked to a laptop | Implemented |
-| `support_agreements` | Customer agreement metadata and links to PDF files | Implemented |
-| `support_guides` | Markdown guide revisions, including publication status and effective dates | Implemented |
+The tables are implemented by `0001_customers` and `0002_mvp_tables`. See
+[migrations](database-migrations.md) to apply them and [data import](data-import.md)
+to load records. API contracts are in the [API reference](api.md).
 
 ## Entity relationship diagram
 
@@ -162,10 +147,9 @@ One row per agreement PDF, including expired agreements. Fields map directly to 
 
 Store the PDF file in persistent document storage and its relative path in MariaDB.
 Local Compose mounts `sample-data/` at `/documents` by default. The importer
-validates PDF references against the configured document root. The PDF-serving
-endpoint is separate future API work; it should use the same persistent root.
+validates PDF references against the configured document root. The [Agreement API](agreement-api.md) serves PDFs by agreement ID using that same root.
 
-Select an applicable agreement by customer and the relevant local calendar date: `valid_from <= date AND valid_until >= date`. Derive labels such as Current, Expired, and Upcoming from those dates; do not store a separate status that can become stale. Show all matching agreements if periods overlap rather than silently choosing one.
+Select an applicable agreement by customer and the relevant date: `valid_from <= date AND valid_until >= date`. Derive labels such as Current, Expired, and Upcoming from those dates; do not store a separate status that can become stale. Show all matching agreements if periods overlap rather than silently choosing one. The API's `is_current` flag uses today's UTC date.
 
 Keep agreement terms in the PDF for the MVP. A `support_plan` label alone does not establish loan entitlement or after-hours handling: the two sample Business agreements contain different wording. A separate plans or entitlements table is not required to open and read the correct agreement.
 
@@ -173,8 +157,8 @@ Keep agreement terms in the PDF for the MVP. A `support_plan` label alone does n
 
 One row per guide revision imported from the Markdown files. The storage design
 keeps Markdown content in MariaDB; the supplied `.md` files remain input fixtures.
-An admin can update stored content by importing a prepared batch. The future guide
-editor/search API should use MariaDB as its single maintenance location.
+An admin updates stored content through prepared imports. The [Guide API](guide-api.md)
+searches and retrieves revisions from MariaDB; editing/publishing remains an optional extension.
 
 | Key | Column | MariaDB type | Constraints | Meaning / example |
 | --- | --- | --- | --- | --- |
@@ -246,28 +230,13 @@ Primary keys and the guide source-path unique key are listed in the column defin
 
 Customer and device ID lookups use their primary keys. For the small MVP dataset, keyword searches can scan organisation names or guide titles and Markdown bodies. A separate search-index table is not needed.
 
-## MVP coverage and sample verification
+## Import relationships
 
-| Required user task | Tables used |
-| --- | --- |
-| Find a customer by organisation name or customer ID | `customers` |
-| Find a laptop and identify its customer | `laptops` → `customers` |
-| View a customer's laptops, agreements, and tickets | `customers` → `laptops`, `support_agreements`, `support_tickets` |
-| View a laptop's previous tickets | `laptops` → `support_tickets` |
-| Open the agreement applicable to a support request | `support_agreements`, filtered by customer and date, then open `pdf_path` |
-| Search and render the current support guide | `support_guides`, filtered by publication status and effective dates |
-
-Import customers before laptops and agreements, and laptops before tickets. Guide imports are independent. Import each agreement PDF and validate its path alongside its metadata. Preserve guide revisions rather than overwriting rows with the same guide ID.
-
-| Sample input | Expected rows | Important case |
-| --- | --- | --- |
-| `data/customers.csv` | 3 customers | Matches the existing development fixtures |
-| `data/laptops.csv` | 12 laptops | `LT-1042` belongs to `CUST-002` |
-| `data/support-tickets.json` | 9 tickets | `HD-210` and `HD-221` have no laptop; open tickets have no resolution |
-| `data/agreement-index.csv` | 4 agreements | Keep both `AGR-002-2026A` and `AGR-002-2026B` |
-| `guides/**/*.md` | 8 revisions across 6 guide IDs | Keep all three `GUIDE-101` versions |
-
-For the Friday scenario on **20 November 2026**, `LT-1042` leads to `CUST-002`, agreement `AGR-002-2026B`, earlier ticket `HD-218`, and open ticket `HD-230`. Published loan policy `GUIDE-101` version `2.0` and after-hours guide `GUIDE-103` provide the relevant guidance. The database must not substitute archived loan policy `1.0` or draft `3.0` for the current policy.
+Import customers before laptops and agreements, and laptops before tickets. Guide
+imports are independent. Validate each PDF path against document storage alongside
+its metadata. Preserve guide revisions as separate `(guide_id, version)` rows.
+See [data import](data-import.md) for batch layout and validation, and
+[sample scenarios](../sample-data/README.md#demo-scenarios) for expected lookup workflows.
 
 ## Optional features outside this schema
 

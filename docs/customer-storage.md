@@ -4,68 +4,35 @@ Customers are persisted in the existing MariaDB database using the application
 account from Compose. The backend's `app.customers` module provides storage;
 the [customer API](customer-api.md) lists, searches, and retrieves these stored
 records with their associated laptops.
-The Electron Customers screen retrieves these records through the API. See the
-[client guide](../client/README.md) for configuration and end-to-end verification.
 File imports use the [admin import command](data-import.md), which can update
 existing records. Development seeding retains its insert-missing behaviour.
 
-## Structure
+## Model
 
-Migration `0001_customers` defines the `customers` InnoDB table. Its four required
-fields match the agreed sample data and client customer model:
-
-| Field | SQL type | Meaning |
-| --- | --- | --- |
-| `customer_id` | `VARCHAR(64)` primary key | Stable, case-sensitive customer ID, e.g. `CUST-001` |
-| `organisation_name` | `VARCHAR(255)` | Customer organisation name |
-| `support_email` | `VARCHAR(254)` | Support contact address |
-| `site` | `VARCHAR(255)` | Office or site description |
-
-All columns are `NOT NULL`, and the table uses `utf8mb4` for Unicode text.
-The Python `Customer` model requires nonempty strings within these limits and
-rejects unknown fields. The customer ID is the unique identity; organisations
-may share names, email addresses, or sites.
+Migration `0001_customers` defines the customer table. The Python `Customer` model
+requires nonempty strings, rejects unknown fields, and follows the field limits
+in the [database schema](mvp-database-schema.md#customers). Customer IDs are unique
+and case-sensitive; names, email addresses, and sites may be shared.
 
 ## Initialise and seed
 
-Follow the repository README to create `.env` and start the services. Then run
+Follow [development setup](development.md) to create `.env` and start services. Then run
 these commands from the repository root:
 
 ```sh
-docker compose exec api python -m app.migrate upgrade
-docker compose exec api python -m app.seed
+make db-migrate
+make seed
 ```
 
-Rebuild first with `docker compose up --build --wait --wait-timeout 180` after
-pulling backend changes. These commands also work with an existing database
-volume; no volume reset is required.
+Migrations create or adopt matching tables without clearing records; see
+[migrations](database-migrations.md) for legacy adoption and failures.
 
-Schema setup runs [versioned migrations](database-migrations.md) and can be repeated.
-The initial revisions create missing MVP tables or adopt matching existing ones
-without clearing records. Incompatible legacy definitions are rejected; future
-schema changes belong in new revisions. `app.init_db` remains a compatibility alias.
-
-Seeding also initialises the schema if it is missing. The three explicit Python
-fixtures in `server/app/seed.py` match the fictional sample customers:
-
-| ID | Organisation | Support email | Site |
-| --- | --- | --- | --- |
-| `CUST-001` | Birchline Design Studio | it@birchline.example | Studio Office |
-| `CUST-002` | West Quay Accounting | it@westquay.example | Central Office |
-| `CUST-003` | Harbour Room Events | it@harbourroom.example | Event Office |
-
-The first run on an empty database prints `Inserted 3 development customer(s)`;
-subsequent runs print `Inserted 0 development customer(s)`. The command inserts
-only missing IDs using the database primary key to handle conflicts, including
-concurrent seed runs. It preserves every field of existing records, including
-local edits to seeded customers, and keeps all unrelated customers. All fixture
-inserts run in one transaction; a failure rolls back that batch. If a fixture
-changes later, an existing row still keeps its stored values.
-
-Seeding is an explicit development action and does not run at API startup.
-No files are parsed or imported. Failures exit nonzero; check database health
-and the command's error output before retrying. Database contents persist in the
-normal Compose volume as described in the repository README.
+Seeding inserts only missing IDs for the three fictional customers in
+`server/app/seed.py`. It preserves existing fields and unrelated records, including
+under concurrent runs. Inserts are transactional; a failure rolls back the batch.
+The first empty-database run inserts 3 customers; repeated runs insert 0. Seeding
+also applies migrations and runs only when requested, not at API startup.
+Use [data import](data-import.md) to update existing records or load other datasets.
 
 ## Use the storage module
 
@@ -108,31 +75,9 @@ For a quick inspection after seeding:
 docker compose exec api python -c "from app.customers import list_customers; print([c.model_dump() for c in list_customers()])"
 ```
 
-## Verify storage against MariaDB
+## Tests
 
-The integration tests use their own Compose project, application account, and
-temporary MariaDB storage. They publish no ports and do not use `.env` database
-credentials or the normal development volume:
-
-```sh
-docker compose -f compose.storage-test.yaml up --build --abort-on-container-exit --exit-code-from test
-docker compose -f compose.storage-test.yaml down
-```
-
-The first command returns the test container's exit code. Storage tests cover persistent
-round trips, Unicode and parameterised queries, duplicate IDs, repeatable schema
-and CLI commands, seed preservation, concurrent seeds, and transaction rollback.
-The same command runs [customer HTTP API tests](customer-api.md#automated-tests)
-for listing, search, detail retrieval and laptop ownership, empty results, failure
-handling, and the OpenAPI contract.
-Tests recreate the test MVP tables and migration history between cases and refuse database names
-that do not end in `_test`. Run them through this isolated configuration.
-
-The existing host smoke tests remain separate:
-
-```sh
-python3 -m unittest discover -s server/tests -v
-```
-
-Those check the running development API and database health without modifying
-customer records.
+Run `make backend-test` for the isolated MariaDB suite. Storage cases are in
+[`test_customers.py`](../server/tests/storage/test_customers.py); seeding and
+migration cases run in the same disposable environment. See [testing](testing.md)
+for setup, cleanup, and read-only smoke checks.

@@ -23,10 +23,6 @@ reads the actual CSS tokens and checks rendered colour samples and transparency.
 It requires a graphical desktop session, but adds no runtime dependency. The PNG
 is committed so normal package builds do not need to regenerate it.
 
-The chosen concept was created with the built-in ImageGen tool, inspired by the
-user's reference. The final mark is reproduced in SVG for crisp geometry and
-exact UI colours. The area outside its rounded-square tile is transparent.
-
-Concept prompt: an original connected-knowledge hub, with one warm central node,
-four smaller white/blue-grey nodes and clear straight connections on navy. Use
-the reference as a direction, with fewer nodes and stronger lines for small icons.
+The connected-hub concept originated in ImageGen and was reproduced in SVG for
+precise geometry and UI colours. The area outside the rounded-square tile is
+transparent.

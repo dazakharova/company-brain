@@ -1,5 +1,7 @@
 # Guide API
 
+See [API conventions](api.md#shared-conventions) for common validation, errors, and setup.
+
 | Request | Response |
 | --- | --- |
 | `GET /guides?query=loan` | Search titles and Markdown bodies; return metadata in guide ID order |
@@ -55,7 +57,6 @@ curl 'http://localhost:8000/guides?query=after%20hours&on_date=2026-11-20'
 curl 'http://localhost:8000/guides?query=after-hours&on_date=2026-11-20'
 ```
 
-Run `make backend-check` and `make backend-test`. The isolated MariaDB/API suite
-includes `server/tests/storage/test_guide_api.py`, covering search, Markdown and
-metadata, link lookup, status/date selection, inclusive boundaries, UTC defaults,
-validation, unknown guides and database failures/recovery.
+Run `make backend-test`; see [testing](testing.md) for prerequisites and isolation.
+Search, revision, and link cases are in
+[`test_guide_api.py`](../server/tests/storage/test_guide_api.py).
