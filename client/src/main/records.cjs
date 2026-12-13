@@ -52,14 +52,31 @@ async function getRecord(endpoint, id, { fetchImpl, timeoutMs, signal, validate,
   return record;
 }
 
+// Detail resources share window lifecycle listeners as more record types are added.
+const detailRequests = new WeakMap();
+
 function registerDetailIPC(webContents, resource, get) {
   const requests = new Map();
-  const cancelAll = () => {
-    for (const controller of requests.values()) {
-      controller.abort();
-    }
-    requests.clear();
-  };
+  let resources = detailRequests.get(webContents);
+  if (!resources) {
+    resources = new Set();
+    detailRequests.set(webContents, resources);
+    const cancelAll = () => {
+      for (const requests of resources) {
+        for (const controller of requests.values()) {
+          controller.abort();
+        }
+        requests.clear();
+      }
+    };
+    webContents.on('did-start-navigation', (_event, _url, _inPlace, isMainFrame) => {
+      if (isMainFrame) {
+        cancelAll();
+      }
+    });
+    webContents.once('destroyed', cancelAll);
+  }
+  resources.add(requests);
   webContents.ipc.handle(`${resource}:get`, async (event, id, requestId) => {
     if (event.senderFrame !== webContents.mainFrame || typeof id !== 'string'
       || !id.length || [...id].length > 64 || !Number.isSafeInteger(requestId)
@@ -83,12 +100,6 @@ function registerDetailIPC(webContents, resource, get) {
       requests.get(requestId)?.abort();
     }
   });
-  webContents.on('did-start-navigation', (_event, _url, _inPlace, isMainFrame) => {
-    if (isMainFrame) {
-      cancelAll();
-    }
-  });
-  webContents.once('destroyed', cancelAll);
 }
 
 module.exports = { apiEndpoint, getRecord, isLaptop, isText, isTicket, registerDetailIPC };

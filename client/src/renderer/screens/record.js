@@ -1,6 +1,6 @@
 /** Shared loading, missing-record, retry, and cleanup behaviour for details. */
 export function renderRecordScreen(container, {
-  title, content, load, render, backHref = '#customers', backLabel = 'Back to customers',
+  title, content, load, render, backHref = '#customers', backLabel = 'Back to customers', onBack, retryNotFound = false,
 }) {
   container.innerHTML = `
     <section class="record-screen cb-stack" aria-labelledby="record-title">
@@ -37,6 +37,15 @@ export function renderRecordScreen(container, {
   details.innerHTML = content;
   heading.textContent = `${title} details`;
   const events = new AbortController();
+  if (onBack) {
+    back.addEventListener('click', (event) => {
+      if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+        return;
+      }
+      event.preventDefault();
+      onBack();
+    }, { signal: events.signal });
+  }
   let controller;
   let requestId = 0;
   let disposed = false;
@@ -62,6 +71,7 @@ export function renderRecordScreen(container, {
       if (record === null) {
         message.textContent = `${title} not found`;
         status.textContent = message.textContent;
+        retry.hidden = !retryNotFound;
       } else {
         render(record);
         details.hidden = false;

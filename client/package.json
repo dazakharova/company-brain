@@ -18,6 +18,7 @@
     "test:backend": "electron tests/backend-electron.cjs",
     "test": "node --test tests/*.test.mjs",
     "test:ui": "electron tests/customers-screen.cjs",
+    "test:tickets": "electron tests/tickets-screen.cjs",
     "lint": "eslint . --max-warnings 0",
     "lint:fix": "npm run lint -- --fix",
     "test:integration": "node tests/customers-integration.cjs"

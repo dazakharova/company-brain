@@ -16,6 +16,15 @@ records from FastAPI and MariaDB:
   API reports as `is_current` is highlighted) and **support tickets**
   (`GET /customers/{customer_id}/tickets`, newest first: title, ticket ID, status,
   opening time in local time, linked laptop or **No laptop**, and the resolution).
+  Click a ticket row or focus its title and press Enter to open its details
+  (`GET /tickets/{ticket_id}`): title, ID, status, opened time, description,
+  linked laptop or **No laptop**, and resolution when present. Tickets also open
+  from the laptop's support tickets table. **Back** returns to the originating
+  customer or laptop, including after reload and browser Back/Forward. Laptop IDs
+  link to the laptop page only in ticket details; the ticket table shows plain
+  laptop IDs so clicking anywhere on the row opens the ticket.
+  Ticket details have loading, not-found, and connection-error states with
+  **Try again**; tickets without a laptop remain accessible from the customer.
   **Open PDF** opens an agreement's PDF in the system PDF viewer (see Security).
 - **Devices** opens **Laptops**, listing device ID, manufacturer/model, owning
   customer name, and status, following the design concept's four-column list.
@@ -81,6 +90,7 @@ Run from `client/`:
 | `npm run lint:fix` | Apply automatic lint fixes. |
 | `npm test` | Test HTTP encoding, configuration, record, agreement, and ticket validation, PDF download checks and temporary files, IPC restrictions, guide links, errors, timeouts, and cancellation. |
 | `npm run test:ui` | Test customer (with agreements and tickets), laptop and guide workflows in Electron against a running API with imported samples. Requires a desktop session. |
+| `npm run test:tickets` | Test ticket details, laptop links, return navigation, keyboard access, loading, missing records and retry in the real Electron window against local HTTP fixtures. Requires a desktop session, but no running API or database. |
 | `npm run test:integration` | Start a disposable FastAPI/MariaDB stack, verify the full Electron workflow and outages, then remove the stack. Requires Docker and a desktop session. |
 
 Add `-- --screenshots` to either UI command to save desktop and compact previews

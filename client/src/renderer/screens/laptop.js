@@ -1,12 +1,13 @@
 import { laptopStatus, loadRecordSection, recordSectionMarkup, renderRecordScreen } from './record.js';
 import { renderTickets, ticketTableMarkup } from './tickets.js';
 
-export function renderLaptopScreen(container, { deviceId, laptopService, customerService, backCustomerId }) {
+export function renderLaptopScreen(container, { deviceId, laptopService, customerService, backCustomerId, backHref, backLabel, onBack }) {
   let stopTickets = () => {};
   const stopRecord = renderRecordScreen(container, {
     title: 'Laptop',
-    backHref: backCustomerId ? `#customers/${encodeURIComponent(backCustomerId)}` : '#devices',
-    backLabel: backCustomerId ? 'Back to customer' : 'Back to laptops',
+    backHref: backHref ?? (backCustomerId ? `#customers/${encodeURIComponent(backCustomerId)}` : '#devices'),
+    backLabel: backLabel ?? (backCustomerId ? 'Back to customer' : 'Back to laptops'),
+    onBack,
     load: async (signal) => {
       const laptop = await laptopService.get({ deviceId, signal });
       if (laptop === null) {
