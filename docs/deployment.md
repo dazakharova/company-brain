@@ -2,10 +2,9 @@
 
 This page explains how Company Brain runs on the school's servers and how to
 operate it. It connects the detailed guides in [`deploy/`](../deploy) and `docs/`;
-follow the links for the full commands. Read it top to bottom once, then use the
-[Operations](#operations) section as a reference.
+use [Operations](#operations) for routine tasks and the container guides for setup.
 
-Local development (Docker Compose) is described in the [root README](../README.md).
+Local development (Docker Compose) is described in the [development guide](development.md).
 
 ## Overview
 
@@ -44,27 +43,19 @@ disk, cloned from the same school template.
 cannot add, remove or change these forwards. Everything else, including the API
 port 8000 and the database port 3306, is reachable only inside `10.0.3.0/24`.
 
-What is reachable from the internet (checked 2026-12-10, cb-db updated 2026-12-11):
-
-- `https://vamk.net:33001`: the API through Nginx. This is the only address the
-  client uses.
-- `vamk.net:23001` to `23003`: SSH, key or password login as root.
-- `vamk.net:33002` and `vamk.net:33003`: no answer (Apache is disabled on cb-api
-  and cb-db).
-
 ## Design decisions
 
 | Decision | Why |
 |---|---|
-| **Three layers in three containers**: proxy, API and database are separated. | Each container has one job and one exposed port, and only the proxy is public. A problem in one layer does not expose the others. |
-| **No Docker on the server**: services run directly under systemd. Docker is used only for local development. | With 512 MiB RAM per container, a Docker daemon and images would use memory the services need; the API service uses about 32 MiB. |
-| **MariaDB** as the database. | It is preinstalled on the school's containers (11.8). Local development uses MariaDB 11.4 in Docker, so changes are also tested on the server version during deployment. |
-| **TLS on port 80 in the proxy**: Nginx speaks HTTPS on port 80, plain HTTP gets `400`, no redirect. | The school forwards exactly one web port per container, to port 80; there is no 443 forward. A redirect would reward cleartext requests, and the client rejects redirects anyway. |
-| **Self-signed certificate** with name constraints, trusted explicitly by the client. | Let's Encrypt needs port 80 or 443 on the standard address (or control over the `vamk.net` DNS), which we do not have. |
-| **systemd service with its own user and hardening**: `companybrain` has no shell and no home; the unit restricts the file system, devices and kernel access. | If the API is compromised, the attacker gets a user that cannot log in, cannot change the code (owned by root) and cannot read the configuration file (root 600). |
-| **Alembic migrations** for every schema change. | The database records which revision it is on, so an update applies exactly the missing steps and `check` refuses to continue on an outdated schema. |
-| **PDFs as files, relative path in the database**: agreement PDFs live in `/var/lib/company-brain/documents`, the database stores only `agreements/<file>.pdf`. | The database stays small and the dump fast; the API serves a file only by agreement ID from that one folder and never accepts a path from the client. |
-| **Least privilege for the database account**: `company_brain_app` may log in only from `10.0.3.102` and has only `SELECT, INSERT, UPDATE, CREATE`. | A leaked password is useless from any other host (error 1130), and even the API cannot drop or delete data. |
+| **Three containers: proxy, API, database.** | Separates service configuration and resource use; the proxy is the public application entry point. |
+| **systemd on the server; Docker locally.** | The server containers have 512 MiB RAM each; services run directly to limit overhead. |
+| **MariaDB 11.8 on the server, 11.4 locally.** | The server uses the school's preinstalled version; verify deployments against that version. |
+| **TLS on proxy port 80.** | The school forwards the public web port to port 80, with no 443 forward. Plain HTTP receives 400; the client rejects redirects. |
+| **Self-signed certificate with name constraints.** | The school controls the standard validation ports and DNS. The client explicitly trusts the bundled certificate. |
+| **Dedicated, hardened API service user.** | `companybrain` has no login shell; root owns the code and environment file. The unit restricts filesystem, device, and kernel access. |
+| **Alembic migrations.** | Tracks schema revisions and applies pending changes before updates start the API. |
+| **PDF files with relative database paths.** | Keeps documents outside the database; the API serves them by agreement ID from a configured root. |
+| **Limited database account bound to cb-api.** | Only `SELECT, INSERT, UPDATE, CREATE`; logins are restricted to `10.0.3.102`. |
 
 ## Access
 
@@ -116,48 +107,24 @@ Details: [`deploy/api/README.md`](../deploy/api/README.md).
 | User | `mysql` (Debian default) |
 | Configuration | `/etc/mysql/mariadb.conf.d/60-company-brain.cnf` (from [`deploy/db/`](../deploy/db/60-company-brain.cnf)); the Debian default `50-server.cnf` is unchanged |
 | Data | database `company_brain` (utf8mb4) in the default data directory `/var/lib/mysql` |
-| Disabled on purpose | Apache with phpMyAdmin (`apache2` and `apache-htcacheclean`, since 2026-12-11). The packages are still installed, only the services are off. The template's `info.php` (2026-12-04) and `index.php` (2026-12-11) were removed from the web root. |
+| Disabled on purpose | Apache with phpMyAdmin (`apache2` and `apache-htcacheclean`); packages remain installed. Template welcome/info pages were removed from the web root. |
 
 Details: [`deploy/db/README.md`](../deploy/db/README.md).
 
-All three containers also run Postfix from the template, listening on
-`localhost:25` only (checked 2026-12-01). It is not used.
-
 ## How the parts communicate
 
-| From | To | Protocol | Protection |
-|---|---|---|---|
-| Client | `vamk.net:33001` to cb-proxy port 80 | HTTPS | TLS with the self-signed certificate; the client rejects redirects |
-| cb-proxy | `10.0.3.102:8000` | HTTP | internal network only |
-| cb-api | `10.0.3.103:3306` | MariaDB protocol | internal network only, account bound to `10.0.3.102`, no TLS |
+Nginx forwards requests over internal HTTP to cb-api; MariaDB traffic stays on the
+internal network without TLS. The application database account accepts logins only
+from cb-api (`10.0.3.102`).
 
-**Forwarded headers.** Nginx passes `Host` (with the public port),
-`X-Forwarded-For` and `X-Forwarded-Proto: https`. uvicorn trusts these headers only
-from `10.0.3.101` (`--forwarded-allow-ips` in the unit). The API logs therefore
-show the real client address, and URLs the API builds start with
-`https://vamk.net:33001`. A forged `X-Forwarded-For` sent directly from another
-container is ignored.
+The proxy passes the original host, client address, and HTTPS scheme. Uvicorn trusts
+forwarded headers only from `10.0.3.101`; see [API network configuration](../deploy/api/README.md#network-exposure).
 
-**Database account.** `company_brain_app@10.0.3.102` can log in only from cb-api.
-From any other host MariaDB refuses with error 1130 before it checks the password.
-
-**Certificate and client trust.** TLS ends at the proxy. The certificate is
-self-signed, valid until 2027-12-04, and its public part is in the repository as
-[`deploy/proxy/company-brain.crt`](../deploy/proxy/company-brain.crt). The Electron
-client makes its requests in the main process with Node's `fetch` and a scoped
-Undici agent that loads this public certificate for `https://vamk.net:33001`.
-Packaged apps bundle it and use this API address by default; no environment
-variables or OS certificate installation are required. For a source launch:
-
-```bash
-cd client
-COMPANY_BRAIN_API_URL=https://vamk.net:33001 \
-npm start
-```
-
-The address is also configurable with `COMPANY_BRAIN_API_URL` at launch. Before updating
-the bundled certificate, compare its fingerprint with the server's, as described in
-[Client trust](../deploy/proxy/README.md#client-trust-electron).
+TLS ends at cb-proxy. The public certificate in
+[`deploy/proxy/company-brain.crt`](../deploy/proxy/company-brain.crt) is bundled
+with the client and trusted only for `https://vamk.net:33001`. See
+[client trust and fingerprint checks](../deploy/proxy/README.md#client-trust-electron)
+and [source launch settings](development.md#use-a-hosted-api-from-source).
 
 ## Operations
 
@@ -208,14 +175,13 @@ by hand, following the setup steps in the respective README.
 
 ### Backups
 
-Backups are taken by hand, before every change on the server.
+Back up the database and PDF folder before server changes; the PDFs are outside
+the database dump. Backups are manual and stored on cb-api in `/root/backups`
+(root-only). Copy both files off the container and compare checksums. The
+[API update procedure](../deploy/api/README.md#update) contains the database dump
+command; PDF and off-container commands follow below.
 
-| What | Status |
-|---|---|
-| Database dump | Taken on cb-api on 2026-12-05 (before the first migration), 2026-12-10 (before the first import) and 2026-12-10 (with all imported data). Files in `/root/backups` (root 600). Commands: [API update, step 1](../deploy/api/README.md#update). |
-| PDF folder | Archived on 2026-12-10 as `/root/backups/documents-<date>.tar.gz` (root 600). The archive keeps owner and modes; the checksums of all four PDFs read from the archive match the originals. |
-| Copy outside the container | On 2026-12-10 the dump with data and the PDF archive were copied with `scp` to an admin's computer (folder 700, files 600, checksums compared). Not in the repository. |
-| Restore | Tested on 2026-12-10 into a separate database on cb-db, see [Restore test](#restore-test). |
+Dated backup and restore results are in [verification records](verification-records.md#backups-and-restore-2026-12-10).
 
 PDF archive, on cb-api (the PDFs are not in the database dump):
 
@@ -239,8 +205,8 @@ Compare `sha256sum` on the server with `shasum -a 256` locally.
 
 #### Restore test
 
-Done on 2026-12-10 with two dumps: the one from before the first import and a
-fresh one with all data. The live database `company_brain` was not touched.
+Test dumps in a separate database before relying on them for recovery. Keep the
+live `company_brain` database untouched during this procedure:
 
 1. Transfer the dump from cb-api to cb-db without a stop in between, into a
    root-only folder, and compare checksums on both sides:
@@ -256,20 +222,10 @@ fresh one with all data. The live database `company_brain` was not touched.
    with `company_brain`.
 5. `DROP DATABASE company_brain_restore_test;` and delete `/root/restore`.
 
-Results:
-
-- The dumps contain no `USE` or `CREATE DATABASE`, so they load only into the
-  database named on the command line.
-- Dump before the import: 6 tables; `alembic_version` 1 row (`0002_mvp_tables`),
-  `customers` 3 rows, the other tables empty, as expected for that time.
-- Fresh dump: all six tables have the same row counts as the live database
-  (`alembic_version` 1, `customers` 3, `laptops` 12, `support_agreements` 4,
-  `support_guides` 8, `support_tickets` 9). `CHECKSUM TABLE` matched for the five
-  data tables; `alembic_version` (one row) was compared by value.
-
-A restore into `company_brain` itself has not been done. It replaces every table
-in the dump (`DROP TABLE IF EXISTS`), so stop the API service first and take a
-fresh dump before you start.
+For a restore into `company_brain` itself, the dump replaces its tables
+(`DROP TABLE IF EXISTS`): stop the API service first and take a fresh
+dump before starting. A full live recovery remains unpractised; see the
+[verification records](verification-records.md#backups-and-restore-2026-12-10).
 
 ### Import new data
 

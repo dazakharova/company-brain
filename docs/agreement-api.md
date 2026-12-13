@@ -7,9 +7,7 @@
 | `GET /customers/CUST-002/agreements` | Retrieve every agreement for this customer, ordered by ascending `agreement_id` |
 | `GET /agreements/AGR-002-2026A/pdf` | Open the PDF associated with this agreement ID |
 
-Both endpoints use exact, case-sensitive IDs without trimming whitespace. URL-encode
-IDs when constructing request paths. IDs longer than 64 characters return HTTP 422
-with FastAPI's validation `detail` array.
+Both endpoints follow the shared [API conventions](api.md#shared-conventions).
 
 The customer endpoint reads the existing `support_agreements` metadata from MariaDB.
 It returns HTTP 200 with a JSON array, for example on **2026-09-30 UTC**:
@@ -49,7 +47,6 @@ The PDF endpoint uses the agreement ID to look up its stored `pdf_path`. It retu
 the original bytes as `application/pdf`, with `Content-Disposition: inline` and a
 filename, allowing a browser or PDF viewer to open it. Expired and future agreement
 PDFs use the same endpoint. Filesystem paths are excluded from metadata responses.
-Requests do not create tables, import data, or seed records.
 
 ## Document storage configuration
 
@@ -110,19 +107,11 @@ make import-preview ONLY="customers agreements"
 make import ONLY="customers agreements"
 curl http://localhost:8000/customers/CUST-002/agreements
 curl -f -o agreement.pdf http://localhost:8000/agreements/AGR-002-2026A/pdf
-make backend-check
-make backend-test
 ```
 
-Use the configured `API_PORT` if it differs from 8000. `make seed` only inserts
-customers; use the importer for agreements. The supplied sample has two agreements
-for CUST-002. Swagger UI at `/docs` and `/openapi.json` describe both endpoints under
-`Agreements`, including metadata fields, binary PDF responses, and errors.
+`make seed` only inserts customers; use the importer for agreements. The supplied
+sample has two agreements for CUST-002.
 
-`server/tests/storage/test_agreement_api.py` is automatically discovered by the
-existing isolated MariaDB test runner and backend CI. It covers imported metadata,
-customer isolation, ordering, empty/unknown IDs, exact ID matching, validity
-boundaries and one-day periods, PDF bytes and headers, all validity periods,
-configured storage, missing/invalid/unreadable files, traversal and symlink escapes,
-database failures/recovery, path parameter validation, and OpenAPI. Test documents
-are temporary copies; the development database and original PDFs are untouched.
+Run `make backend-test`; see [testing](testing.md) for prerequisites and isolation.
+PDF storage and metadata cases are in
+[`test_agreement_api.py`](../server/tests/storage/test_agreement_api.py).

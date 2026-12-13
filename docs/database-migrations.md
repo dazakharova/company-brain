@@ -1,7 +1,7 @@
 # Database migrations
 
 Alembic tracks the applied schema version in `alembic_version`. Migration files
-in `server/migrations/versions/` replace `app/schema.sql`:
+live in `server/migrations/versions/`:
 
 - `0001_customers`: customer table.
 - `0002_mvp_tables`: laptops, agreements, tickets and guide revisions, with keys,
@@ -70,11 +70,7 @@ test. Autogeneration is not configured. Add new revisions instead of editing app
 
 ## Tests
 
-```sh
-docker compose -f compose.storage-test.yaml up --build --abort-on-container-exit --exit-code-from test
-docker compose -f compose.storage-test.yaml down
-```
-
-Tests use a disposable `_test` database and cover upgrades, existing data,
-constraints, partial failures and limited permissions. Never run them against a
-live database.
+Run `make backend-test` for upgrades, existing-data adoption, constraints, partial
+failures, and limited-permission cases in
+[`test_migrations.py`](../server/tests/storage/test_migrations.py).
+See [testing](testing.md) for prerequisites and disposable database isolation.

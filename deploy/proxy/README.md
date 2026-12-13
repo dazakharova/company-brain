@@ -1,6 +1,6 @@
 # Proxy LXC (Nginx, HTTPS)
 
-Setup of the reverse proxy for issue #25. How the three containers fit together is described in [Deployment and operation](../../docs/deployment.md).
+Setup and operation of the reverse proxy. How the three containers fit together is described in [Deployment and operation](../../docs/deployment.md).
 
 | | |
 |---|---|
@@ -130,17 +130,8 @@ curl https://vamk.net:33001/health                              # fails: certifi
 curl -i http://vamk.net:33001/health                            # 400 Bad Request, no redirect
 ```
 
-## Notes
+## Verification history and limitations
 
-Verified on 2026-12-04:
-
-- From outside: `/health`, `/health/db` and `/customers?query=quay` return 200 over HTTPS. Plain HTTP on 33001 returns 400 without a `Location` header. TLS 1.1 is refused. Without the certificate, curl and Electron reject the connection.
-- Electron 45.5.0 (Node 24.22): the unchanged `client/src/main/customers.cjs` loads customers from `https://vamk.net:33001` with `NODE_EXTRA_CA_CERTS`, and fails with `DEPTH_ZERO_SELF_SIGNED_CERT` without it.
-- After a reboot of the container Nginx starts on its own; Apache and MariaDB stay off. The container uses about 30 MiB of RAM.
-
-Known limits:
-
-- `/docs` (Swagger UI) and `/openapi.json` are public through the proxy, because Nginx forwards every path.
-- The API has no authentication. Anyone who reaches `https://vamk.net:33001` can read the customer data. To be addressed with #26.
-- Forwarded headers: Nginx sends `X-Forwarded-For` and `X-Forwarded-Proto`. The API service trusts them from `10.0.3.101` only (`--forwarded-allow-ips`, PR #41), so its logs show the client address and FastAPI's trailing-slash redirect points to `https://vamk.net:33001/…`. Verified on 2026-12-04; a request with a fake `X-Forwarded-For` sent directly from another container keeps its own address.
-- No firewall rules; firewall changes in the school environment need the teacher's approval.
+Dated results are in [verification records](../../docs/verification-records.md#proxy-container).
+See [known limitations](../../docs/deployment.md#known-limitations) for API
+authentication, internal database TLS, firewall, and recovery constraints.

@@ -1,6 +1,6 @@
 # API LXC (FastAPI backend)
 
-Setup of the API container for issue #24. How the three containers fit together is described in [Deployment and operation](../../docs/deployment.md).
+Setup and operation of the API container. How the three containers fit together is described in [Deployment and operation](../../docs/deployment.md).
 
 | | |
 |---|---|
@@ -20,9 +20,15 @@ Setup of the API container for issue #24. How the three containers fit together 
 
 ## Network exposure
 
-Each container has a public web port (`vamk.net:330xx`) that forwards to its port 80. On the API container nothing listens on port 80: Apache is disabled. uvicorn binds to the internal IP `10.0.3.102` only, so the API is reachable from the other containers but not from the internet and not on `127.0.0.1`. The reverse proxy on `10.0.3.101` (#25) is the public entry point.
+The school's public web ports forward to container port 80. Apache is disabled
+on cb-api, leaving that port unused. Uvicorn binds only to `10.0.3.102:8000`,
+reachable from the other containers. The [reverse proxy](../proxy/README.md)
+is the public application entry point.
 
-uvicorn trusts the `X-Forwarded-For` and `X-Forwarded-Proto` headers only from the proxy (`--forwarded-allow-ips 10.0.3.101`). Without this it trusts only `127.0.0.1`: logs would show the proxy instead of the client, and URLs the API builds (for example FastAPI's trailing-slash redirect) would start with `http://`. Do not use `*`: anyone reaching port 8000 directly could then fake their address.
+Uvicorn trusts `X-Forwarded-For` and `X-Forwarded-Proto` only from the proxy
+(`--forwarded-allow-ips 10.0.3.101`). This preserves the client address and public
+HTTPS scheme. Keep the explicit address: `*` would allow forged headers from
+other hosts reaching the API directly.
 
 ## Setup steps (as root on the API LXC)
 
@@ -120,11 +126,19 @@ systemctl restart company-brain-api
 
 Then run the checks under [Verification](#verification).
 
-Notes on the steps:
+Backup and update notes:
 
-- Backup: the single quotes keep `$DB_PASSWORD` out of the admin shell. `--expand-environment=no` stops systemd (version 257 on the containers) from substituting `$DB_PASSWORD` into the command line itself, which would show the password as an argument of `sh` in the process list. The shell inside the one-off unit expands it, and `MYSQL_PWD` keeps it off the command line. The application account has no `LOCK TABLES` or `PROCESS` privilege, so the dump uses `--single-transaction` (consistent InnoDB snapshot without locks) and `--no-tablespaces`. The client prints a warning that `--ssl-verify-server-cert` is disabled; that is the open API-to-database TLS question below, the dump still completes. The dump starts each table with `DROP TABLE IF EXISTS`, and the application account has no `DROP` privilege: a restore goes through the database LXC as MariaDB root. A restore into a separate test database was tested on 2026-12-10; see [Restore test](../../docs/deployment.md#restore-test).
-- Migrations: details in [docs/database-migrations.md](../../docs/database-migrations.md) (section "Server deployment"). `upgrade` prints "Database migrations are up to date." also when it has just applied revisions; `check` shows the revision the database is on.
-- Unit file: `systemctl daemon-reload` is needed after copying, otherwise `restart` keeps using the old unit. If the file did not change, copying it is harmless.
+- Keep the dump command's quoting and `--expand-environment=no`: systemd must not
+  expand the password into process arguments. `MYSQL_PWD` is set inside the
+  one-off unit; the admin shell never loads the service credentials.
+- `--single-transaction --no-tablespaces` permits a consistent InnoDB dump with
+  the limited application account. The client's warning that certificate
+  verification is disabled does not prevent the dump; see the TLS limitations below.
+- Dumps contain `DROP TABLE IF EXISTS`. Restore through cb-db as MariaDB root;
+  the app account has no `DROP` privilege. Use the [restore test](../../docs/deployment.md#restore-test)
+  before a live recovery.
+- Apply migrations before restarting. Copying a changed unit requires
+  `daemon-reload`; see [migrations](../../docs/database-migrations.md#server-deployment).
 
 ## Verification
 
@@ -137,17 +151,8 @@ curl -sS 'http://10.0.3.102:8000/customers?query=quay'
 journalctl -u company-brain-api -n 20 --no-pager
 ```
 
-## Notes
+## Verification history and limitations
 
-Verified on 2026-12-04 (commit `8756a62`):
-
-- `/health`, `/health/db` and `/customers` return 200 on `10.0.3.102:8000`, also from the proxy container. `127.0.0.1:8000` and port 80 refuse connections.
-- `kill -9` on the main process: systemd logs `status=9/KILL` and restarts the service after 5 seconds (`Restart=on-failure`).
-- After a reboot of the container the service starts on its own; Apache and MariaDB stay off.
-- `vamk.net:8000` and `vamk.net:33002` refuse connections from outside.
-- All hardening options in the unit work in this LXC; `systemd-analyze security` rates the unit 3.3 ("OK").
-- The service uses about 32 MiB of RAM.
-
-Update verified on 2026-12-05 (`8756a62` to `1b31736`, the versioned migrations from #18): backup with the steps above (2.5 KB, `customers` with the 3 development rows), `pip` added alembic 1.20.1 and SQLAlchemy 2.1.9, `app.migrate upgrade` adopted the existing `customers` table and created the MVP tables, `app.migrate check` reports `0002_mvp_tables`. After the restart `/health`, `/health/db` and `/customers?query=quay` return 200 on `10.0.3.102:8000` and through the proxy. The unit file did not change in that update; the copy and `daemon-reload` step was added afterwards.
-
-Open: PyMySQL connects to MariaDB without TLS. The traffic stays on the internal network `10.0.3.0/24`. Whether to enable TLS between API and database is not decided yet.
+Dated results are in [verification records](../../docs/verification-records.md#api-container).
+See [known limitations](../../docs/deployment.md#known-limitations) for API
+authentication, internal database TLS, firewall, and recovery constraints.

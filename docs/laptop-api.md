@@ -1,5 +1,8 @@
 # Laptop listing, search, and details API
 
+See [API conventions](api.md#shared-conventions) for ID validation, database errors,
+and setup requirements.
+
 ## Requests
 
 These read-only endpoints retrieve laptop records from MariaDB:
@@ -24,9 +27,6 @@ search meaning. SQL values are bound parameters and `LIKE` wildcards are escaped
 Detail lookups require the complete ID with its stored case. Whitespace is not
 trimmed. For example, searching `lt-1042` can find `LT-1042`, while requesting
 `GET /laptops/lt-1042` returns 404 unless that exact lowercase ID is stored.
-URL-encode device IDs when building request paths. IDs longer than the database
-limit of 64 characters return HTTP 422 with FastAPI's JSON validation `detail`
-array, rather than a database error.
 
 ## Successful responses
 
@@ -69,11 +69,6 @@ HTTP **503** with:
 {"detail": "Database unavailable"}
 ```
 
-Failures are not reported as empty results or unknown devices. Responses exclude
-credentials, connection details, SQL statements, and driver errors. Requests do
-not create tables, import fixtures, or seed data. Apply migrations before using
-these endpoints; missing tables produce 503.
-
 ## Try it locally
 
 From the repository root, with the Compose services running:
@@ -89,34 +84,11 @@ curl http://localhost:8000/laptops/LT-1042
 curl -i http://localhost:8000/laptops/UNKNOWN-999
 ```
 
-Use the configured `API_PORT` if it differs from 8000. Importing the supplied
-fictional customers and laptops stores 12 laptops; `LT-1042` belongs to
-`CUST-002` (West Quay Accounting). `make seed` only inserts customers, so it does
-not populate laptop records. See [Data import](data-import.md) for native runtime
-and server import commands.
+The sample import stores 12 laptops; `LT-1042` belongs to `CUST-002` (West Quay
+Accounting). `make seed` only inserts customers. See [data import](data-import.md)
+for other import options.
 
-The live [Swagger UI](http://localhost:8000/docs) and
-[OpenAPI schema](http://localhost:8000/openapi.json) document both endpoints,
-parameters, response fields, and error responses under the `Laptops` tag.
+## Tests
 
-## Automated tests
-
-Run from the repository root with Docker available:
-
-```sh
-make backend-check
-make backend-test
-```
-
-The existing Compose test runner and backend CI automatically discover
-`server/tests/storage/test_laptop_api.py`. Tests use the actual FastAPI/Uvicorn
-HTTP stack and an isolated, temporary MariaDB database; they do not touch the
-development database or use its credentials.
-
-Coverage includes persisted fields and ordering, all statuses, empty and blank
-searches, full and partial device ID searches, case and whitespace, no matches,
-nonsearchable fields, Unicode, literal wildcards and SQL injection input, exact
-detail retrieval and customer references, case-distinct IDs, unknown IDs, ID
-length validation, imported sample records, stored updates, database failures
-and recovery, and the generated OpenAPI contract. The full suite also verifies
-the shared laptop model's admin import validation.
+Run `make backend-test`; see [testing](testing.md) for prerequisites and isolation.
+Endpoint cases are in [`test_laptop_api.py`](../server/tests/storage/test_laptop_api.py).

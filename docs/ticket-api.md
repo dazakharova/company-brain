@@ -1,5 +1,8 @@
 # Support-ticket retrieval API
 
+See [API conventions](api.md#shared-conventions) for ID validation, database errors,
+and setup requirements.
+
 ## Requests
 
 These read-only endpoints retrieve imported records from MariaDB:
@@ -9,11 +12,6 @@ These read-only endpoints retrieve imported records from MariaDB:
 | `GET /tickets/HD-230` | Retrieve one ticket by exact ticket ID |
 | `GET /customers/CUST-002/tickets` | Retrieve the customer's ticket history |
 | `GET /laptops/LT-1042/tickets` | Retrieve the laptop's ticket history |
-
-All IDs are exact and case-sensitive; whitespace is not trimmed. URL-encode IDs
-when building paths. IDs longer than 64 characters return HTTP **422** with
-FastAPI's JSON validation `detail` array. SQL values are bound parameters;
-quotes, `%`, `_`, and other special characters are treated literally.
 
 Histories return JSON arrays, newest `opened_at` first, then ascending `ticket_id`
 for equal timestamps using the database's case-sensitive ID collation. Both
@@ -71,11 +69,6 @@ Ticket `HD-210` belongs to `CUST-003` with `device_id: null`.
 | Unknown laptop in a history request | 404 | `{"detail": "Laptop not found"}` |
 | Database connection, configuration, or query failure | 503 | `{"detail": "Database unavailable"}` |
 
-Database failures are not reported as empty histories or unknown records.
-Errors exclude credentials, connection details, SQL statements, and driver errors.
-Requests do not create tables, import fixtures, or seed data. Apply migrations
-before use; queries against missing tables return 503.
-
 ## Try it locally
 
 From the repository root with Compose services running:
@@ -92,30 +85,10 @@ curl http://localhost:8000/laptops/LT-1041/tickets
 curl -i http://localhost:8000/tickets/UNKNOWN
 ```
 
-Use the configured `API_PORT` if it differs from 8000. `LT-1041` exists but has
-no sample tickets, so its history is `[]`. See [Data import](data-import.md) for
-native runtime and server import commands. `make seed` only inserts customers.
+`LT-1041` exists but has no sample tickets, so its history is `[]`.
+`make seed` only inserts customers; see [data import](data-import.md) for import options.
 
-The live [Swagger UI](http://localhost:8000/docs) and
-[OpenAPI schema](http://localhost:8000/openapi.json) document all three endpoints
-under `Tickets`, including response fields, nullability, parameters, and errors.
+## Tests
 
-## Automated tests
-
-Run from the repository root with Docker available:
-
-```sh
-make backend-check
-make backend-test
-```
-
-Compose and backend CI automatically discover
-`server/tests/storage/test_ticket_api.py`. Tests use real HTTP requests through
-FastAPI/Uvicorn and an isolated, temporary MariaDB database.
-
-Coverage includes all imported ticket fields, both statuses, exact customer and
-laptop associations, null devices and resolutions, empty histories versus
-unknown parents, newest-first ordering and tie-breaking, case-distinct IDs,
-whitespace, Unicode, literal special characters and SQL injection input, ID length
-validation, stored updates, UTC conversion across offset and date boundaries,
-sanitized database errors and recovery, and the generated OpenAPI contract.
+Run `make backend-test`; see [testing](testing.md) for prerequisites and isolation.
+Endpoint cases are in [`test_ticket_api.py`](../server/tests/storage/test_ticket_api.py).

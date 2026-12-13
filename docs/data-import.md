@@ -28,7 +28,6 @@ Compose mounts `sample-data/` read-only at `/imports` (input files) and `/docume
 
 Apply [versioned migrations](database-migrations.md) before importing. They manage
 the schema; the importer requires InnoDB tables and never creates or alters them.
-`make db-init` remains an alias for `make db-migrate`.
 
 ## Files and options
 
@@ -176,10 +175,6 @@ file itself, exactly like the API service. See [API deployment](../deploy/api/RE
 5. Check through the proxy, for example
    `curl --cacert deploy/proxy/company-brain.crt https://vamk.net:33001/customers/CUST-002/agreements`
    and `/agreements/<agreement_id>/pdf` (`application/pdf`).
-
-The first server import on 10.12.2026 (main `7ca541e`) inserted 12 laptops,
-4 agreements, 9 tickets and 8 guide revisions; the 3 customers from `app.seed`
-matched `customers.csv` and stayed unchanged.
 
 Later batches need only file transfer and preview/apply, not another deployment
 or API restart. Existing database permissions are sufficient; imports never delete records.

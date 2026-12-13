@@ -1,5 +1,8 @@
 # Customer listing, search, and details API
 
+See [API conventions](api.md#shared-conventions) for ID validation, database errors,
+and setup requirements.
+
 ## Request
 
 `GET /customers` retrieves customer records from MariaDB. The optional `query`
@@ -46,23 +49,11 @@ Database connection or query failures return HTTP **503** with:
 {"detail": "Database unavailable"}
 ```
 
-Database errors are not reported as empty search results. Connection details,
-credentials, and SQL error messages are excluded from the response.
-
-The endpoint only reads stored records. Initialise the schema before requesting
-customers; a missing table is a database query failure. Development seeding is
-optional and explicit. See [Customer storage](customer-storage.md) for setup.
-The Electron Customers view consumes this endpoint through its isolated desktop
-bridge. See [the client guide](../client/README.md) for API address configuration
-and the real Electron/API/MariaDB workflow checks.
-
 ## Customer details
 
 `GET /customers/{customer_id}` retrieves one stored customer and its associated
 laptops. The path ID is exact and case-sensitive; whitespace is not trimmed.
 For example, `/customers/CUST-002` does not match `cust-002` or a partial ID.
-IDs must contain 1–64 characters; IDs exceeding 64 characters return HTTP **422**
-with FastAPI's validation error identifying `path.customer_id`.
 
 HTTP **200** returns the same four customer fields as the listing, plus a required
 `laptops` array. Every laptop includes the eight fields documented in the
@@ -105,19 +96,15 @@ fields.
 | ID longer than 64 characters | **422**, path validation error |
 | Customer or laptop database lookup fails | **503**, `{"detail": "Database unavailable"}` |
 
-A failed laptop lookup never returns a partial customer or an empty laptop
-array. Both endpoints only read persisted data and do not create tables, import
-files, or seed customers. Apply migrations before requesting details; missing
-tables produce 503. Requests for an unknown customer return 404 without querying
-laptops. Responses exclude credentials, connection details, SQL, and driver errors.
+A failed laptop lookup never returns a partial customer or an empty laptop array.
 
 ## Try it locally
 
 From the repository root, with the services running:
 
 ```sh
-docker compose exec api python -m app.init_db
-docker compose exec api python -m app.seed
+make db-migrate
+make seed
 curl http://localhost:8000/customers
 curl --get --data-urlencode 'query=West Quay' http://localhost:8000/customers
 curl --get --data-urlencode 'query=cust-003' http://localhost:8000/customers
@@ -137,33 +124,8 @@ curl http://localhost:8000/customers/CUST-002
 
 The full sample pack has 12 laptops across three customers; `LT-1042` belongs
 to `CUST-002`. See [Data import](data-import.md) for native and server commands.
-Use the configured `API_PORT` if it differs from 8000. The live
-[Swagger UI](http://localhost:8000/docs) and
-[OpenAPI schema](http://localhost:8000/openapi.json) describe both endpoints,
-parameters, customer and nested laptop fields, and error responses under the
-`Customers` tag.
 
-## Automated tests
+## Tests
 
-Run from the repository root with Docker available:
-
-```sh
-make backend-check
-make backend-test
-```
-
-This runs the existing storage tests and customer API tests against an isolated,
-temporary MariaDB database. It does not use the development database or its
-credentials. The API tests start the actual FastAPI application with Uvicorn on
-an ephemeral loopback port and make real HTTP requests using Python's standard
-library. No extra test dependencies are required.
-
-Coverage includes persisted fields and ordering, empty databases, full and
-partial organisation/ID searches, case and surrounding whitespace, blank and
-no-match searches, Unicode, literal wildcard characters, SQL injection input,
-database failures and recovery, and the generated OpenAPI contract. Detail tests
-also verify all persisted fields, exact customer retrieval, laptop ownership and
-ordering across all statuses, customers without laptops, unknown IDs, case-distinct
-IDs, ID length validation, imported sample associations, stored updates, and
-failure handling for both customer and laptop lookups. The existing Compose test
-runner and backend CI automatically discover these tests.
+Run `make backend-test`; see [testing](testing.md) for prerequisites and isolation.
+Endpoint cases are in [`test_customer_api.py`](../server/tests/storage/test_customer_api.py).
